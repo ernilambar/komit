@@ -79,7 +79,14 @@ func run() int {
 		return 1
 	}
 
-	cfg := loadConfig()
+	cfg, err := loadConfig()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "komit:", err)
+		return 1
+	}
+	if w := cfg.exposedWarning(); w != "" {
+		fmt.Fprintln(os.Stderr, "komit: warning:", w)
+	}
 	if opts.model != "" {
 		cfg.Model = opts.model
 	}

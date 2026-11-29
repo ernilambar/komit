@@ -1,5 +1,10 @@
 # Changelog
 
+## X.X.X - YYYY-MM-DD
+- Added: Config file at ~/.config/komit/config.json, overridden by KOMIT_* env vars
+- Added: komit status shows whether each setting came from env or the config file
+- Added: Warn when the config file holds api_key and is readable by other users
+
 ## 0.1.4 - 2026-11-28
 - Fixed: Reasoning models hitting the token limit
 - Fixed: Push on a detached HEAD or renamed upstream
