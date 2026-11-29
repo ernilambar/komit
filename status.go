@@ -13,14 +13,22 @@ const modelsTimeout = 5 * time.Second
 // runStatus prints the configuration and checks the server, model and
 // generation. It exits 0 only when generation works.
 func runStatus(args []string) int {
-	cfg := loadConfig()
+	cfg, err := loadConfig()
+	if err != nil {
+		printCheck("✗", "Config unreadable", err.Error())
+		return 1
+	}
 
-	fmt.Printf("Base URL   %s\n", orNotSet(cfg.BaseURL))
-	fmt.Printf("Model      %s\n", orNotSet(cfg.Model))
-	fmt.Printf("API key    %s\n", describeKey(cfg.APIKey))
-	fmt.Printf("Reasoning  %s\n", orNotSet(cfg.ReasoningEffort))
+	fmt.Printf("Config     %s\n", describeFile(cfg))
+	fmt.Printf("Base URL   %s\n", withSource(orNotSet(cfg.BaseURL), cfg.Sources["KOMIT_BASE_URL"]))
+	fmt.Printf("Model      %s\n", withSource(orNotSet(cfg.Model), cfg.Sources["KOMIT_MODEL"]))
+	fmt.Printf("API key    %s\n", withSource(describeKey(cfg.APIKey), cfg.Sources["KOMIT_API_KEY"]))
+	fmt.Printf("Reasoning  %s\n", withSource(orNotSet(cfg.ReasoningEffort), cfg.Sources["KOMIT_REASONING_EFFORT"]))
 	fmt.Println()
 
+	if w := cfg.exposedWarning(); w != "" {
+		printCheck("⚠", "Config file exposed", w)
+	}
 	if err := cfg.validate(); err != nil {
 		printCheck("✗", "Config incomplete", err.Error())
 		return 1
@@ -29,7 +37,7 @@ func runStatus(args []string) int {
 	checkModels(cfg)
 
 	start := time.Now()
-	_, _, err := chatCompletion(cfg, chatRequest{
+	_, _, err = chatCompletion(cfg, chatRequest{
 		Model:           cfg.Model,
 		Messages:        []chatMessage{{Role: "user", Content: "Reply with OK"}},
 		ReasoningEffort: cfg.ReasoningEffort,
@@ -93,6 +101,25 @@ func orNotSet(v string) string {
 		return "not set"
 	}
 	return v
+}
+
+// describeFile shows the config file path and whether it exists.
+func describeFile(cfg config) string {
+	switch {
+	case cfg.Path == "":
+		return "not set"
+	case !cfg.FileFound:
+		return cfg.Path + " (not found)"
+	}
+	return cfg.Path
+}
+
+// withSource appends where a value came from, e.g. "(env)" or "(file)".
+func withSource(v, source string) string {
+	if source == "" {
+		return v
+	}
+	return v + " (" + source + ")"
 }
 
 // describeKey masks the API key, showing only its prefix and last 4 chars.

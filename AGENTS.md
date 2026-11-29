@@ -22,6 +22,8 @@ export KOMIT_API_KEY=            # optional; sent as Authorization: Bearer
 export KOMIT_REASONING_EFFORT=   # optional; sent as reasoning_effort, e.g. none
 ```
 
+Settings can also live in `~/.config/komit/config.json` (keys `base_url`, `model`,
+`api_key`, `reasoning_effort`; path override `KOMIT_CONFIG`). Env vars override the file.
 `scripts/dev.sh` also loads `KOMIT_*` variables from a gitignored `.env` file. No build
 step is required before running; use `scripts/dev.sh build` for a versioned binary.
 
@@ -42,7 +44,7 @@ static analysis.
 ## Conventions
 
 - **One file per concern, single `package main`.** Keep the existing split: `main.go`
-  (flags, flow, exit codes), `config.go` (env), `git.go` (git operations), `ai.go`
+  (flags, flow, exit codes), `config.go` (env and config file), `git.go` (git operations), `ai.go`
   (chat-completions client), `clean.go` (subject cleanup), `prompt.go` (interactive
   selection), `status.go` (`komit status`). Add new behavior to the matching file rather
   than creating a new package.

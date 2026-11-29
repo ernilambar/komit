@@ -1,8 +1,13 @@
 package main
 
 import (
+	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
+	"io/fs"
 	"os"
+	"path/filepath"
 	"strings"
 )
 
@@ -13,28 +18,128 @@ type config struct {
 	// ReasoningEffort is sent as reasoning_effort when set, e.g. "none" to
 	// skip thinking on reasoning models.
 	ReasoningEffort string
+
+	// Path is the config file consulted; empty when no path could be resolved.
+	Path string
+	// FileFound reports whether the file at Path exists.
+	FileFound bool
+	// FileExposed reports whether the file holds api_key and is readable by
+	// group or others.
+	FileExposed bool
+	// Sources maps each resolved env name to "env" or "file".
+	Sources map[string]string
 }
 
-func loadConfig() config {
-	return config{
-		BaseURL:         strings.TrimRight(os.Getenv("KOMIT_BASE_URL"), "/"),
-		Model:           os.Getenv("KOMIT_MODEL"),
-		APIKey:          os.Getenv("KOMIT_API_KEY"),
-		ReasoningEffort: os.Getenv("KOMIT_REASONING_EFFORT"),
+// fileConfig is the JSON config file. All keys are optional.
+type fileConfig struct {
+	BaseURL         string `json:"base_url"`
+	Model           string `json:"model"`
+	APIKey          string `json:"api_key"`
+	ReasoningEffort string `json:"reasoning_effort"`
+}
+
+// loadConfig resolves each setting from the environment, falling back to the
+// config file. The file is read on every run so edits apply immediately.
+func loadConfig() (config, error) {
+	path, explicit := configPath()
+	file, perm, found, err := readConfigFile(path, explicit)
+	if err != nil {
+		return config{}, err
 	}
+	cfg := config{
+		Path:        path,
+		FileFound:   found,
+		FileExposed: file.APIKey != "" && perm&0o077 != 0,
+		Sources:     map[string]string{},
+	}
+	cfg.BaseURL = strings.TrimRight(cfg.resolve("KOMIT_BASE_URL", file.BaseURL), "/")
+	cfg.Model = cfg.resolve("KOMIT_MODEL", file.Model)
+	cfg.APIKey = cfg.resolve("KOMIT_API_KEY", file.APIKey)
+	cfg.ReasoningEffort = cfg.resolve("KOMIT_REASONING_EFFORT", file.ReasoningEffort)
+	return cfg, nil
+}
+
+// resolve returns the env value if non-empty, else the file value, and records
+// which one was used.
+func (c *config) resolve(env, fileValue string) string {
+	if v := os.Getenv(env); v != "" {
+		c.Sources[env] = "env"
+		return v
+	}
+	if fileValue != "" {
+		c.Sources[env] = "file"
+	}
+	return fileValue
+}
+
+// configPath returns KOMIT_CONFIG (explicit), else
+// $XDG_CONFIG_HOME/komit/config.json, else ~/.config/komit/config.json.
+func configPath() (path string, explicit bool) {
+	if p := os.Getenv("KOMIT_CONFIG"); p != "" {
+		return p, true
+	}
+	if dir := os.Getenv("XDG_CONFIG_HOME"); dir != "" {
+		return filepath.Join(dir, "komit", "config.json"), false
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", false
+	}
+	return filepath.Join(home, ".config", "komit", "config.json"), false
+}
+
+// readConfigFile decodes the file strictly and returns its permission bits.
+// A missing file is an error only when its path was given explicitly; an
+// empty file is an empty config.
+func readConfigFile(path string, explicit bool) (fileConfig, fs.FileMode, bool, error) {
+	var fc fileConfig
+	if path == "" {
+		return fc, 0, false, nil
+	}
+	f, err := os.Open(path)
+	if errors.Is(err, fs.ErrNotExist) && !explicit {
+		return fc, 0, false, nil
+	}
+	if err != nil {
+		return fc, 0, false, fmt.Errorf("config file: %w", err)
+	}
+	defer func() { _ = f.Close() }()
+	info, err := f.Stat()
+	if err != nil {
+		return fc, 0, true, fmt.Errorf("config file: %w", err)
+	}
+	dec := json.NewDecoder(f)
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&fc); err != nil && !errors.Is(err, io.EOF) {
+		return fc, 0, true, fmt.Errorf("config file %s: %w", path, err)
+	}
+	return fc, info.Mode().Perm(), true, nil
+}
+
+// exposedWarning returns the permission warning, or "" when there is none.
+func (c config) exposedWarning() string {
+	if !c.FileExposed {
+		return ""
+	}
+	return "config file holds api_key and is readable by other users; run chmod 600 " + c.Path
 }
 
 // validate reports all missing required settings in one error.
 func (c config) validate() error {
-	var missing []string
+	var missing, keys []string
 	if c.BaseURL == "" {
 		missing = append(missing, "KOMIT_BASE_URL")
+		keys = append(keys, "base_url")
 	}
 	if c.Model == "" {
 		missing = append(missing, "KOMIT_MODEL")
+		keys = append(keys, "model")
 	}
 	if len(missing) == 0 {
 		return nil
 	}
-	return fmt.Errorf("%s not set", strings.Join(missing, " and "))
+	if c.Path == "" {
+		return fmt.Errorf("%s not set", strings.Join(missing, " and "))
+	}
+	return fmt.Errorf("%s not set (or %s in %s)", strings.Join(missing, " and "), strings.Join(keys, " and "), c.Path)
 }

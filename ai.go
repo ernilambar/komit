@@ -208,7 +208,7 @@ var errNoSubjects = errors.New("model returned no valid subjects")
 
 // errTokenLimit is errNoSubjects caused by the reply hitting the token limit,
 // typically a reasoning model spending it on thinking.
-var errTokenLimit = fmt.Errorf("%w: reply hit the token limit; set KOMIT_REASONING_EFFORT=none", errNoSubjects)
+var errTokenLimit = fmt.Errorf("%w: reply hit the token limit; set KOMIT_REASONING_EFFORT=none or reasoning_effort in the config file", errNoSubjects)
 
 // suggestSubjects generates and cleans up to n subjects, avoiding rejected
 // ones. A reply with no valid subject is reported as errNoSubjects;

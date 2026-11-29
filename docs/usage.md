@@ -4,14 +4,48 @@ Configuration, flags, examples, status checks, and what gets sent to the model.
 
 ## Configuration
 
-| Variable | Required | Description |
-|---|---|---|
-| `KOMIT_BASE_URL` | Yes | OpenAI-compatible API base URL, e.g. `http://127.0.0.1:11434/v1` |
-| `KOMIT_MODEL` | Yes, unless `--model` is passed | Model name |
-| `KOMIT_API_KEY` | No | Sent as `Authorization: Bearer` when set |
-| `KOMIT_REASONING_EFFORT` | No | Sent as `reasoning_effort` when set; use `none` to make reasoning models faster and cheaper |
+komit reads settings from `~/.config/komit/config.json` (or `$XDG_CONFIG_HOME/komit/config.json`). The file is read on every run, so edits apply in every open terminal without re-sourcing your shell.
 
-komit exits with an error if a required variable is missing.
+A hosted provider, with everything in one file:
+
+```json
+{
+  "base_url": "https://api.openai.com/v1",
+  "model": "gpt-5-mini",
+  "api_key": "sk-..."
+}
+```
+
+```sh
+chmod 600 ~/.config/komit/config.json
+```
+
+komit warns when the file contains `api_key` and is readable by other users.
+
+A local server such as Ollama needs no key:
+
+```json
+{
+  "base_url": "http://127.0.0.1:11434/v1",
+  "model": "gemma3:4b"
+}
+```
+
+| File key | Env override | Required | Description |
+|---|---|---|---|
+| `base_url` | `KOMIT_BASE_URL` | Yes | OpenAI-compatible API base URL, e.g. `http://127.0.0.1:11434/v1` |
+| `model` | `KOMIT_MODEL` | Yes, unless `--model` is passed | Model name |
+| `api_key` | `KOMIT_API_KEY` | No | Sent as `Authorization: Bearer` when set |
+| `reasoning_effort` | `KOMIT_REASONING_EFFORT` | No | Sent as `reasoning_effort` when set; use `none` to make reasoning models faster and cheaper |
+
+Precedence, first non-empty value wins: `--model` flag, then environment variable, then config file.
+
+- Set `KOMIT_CONFIG` to use a different file path. A missing file at that path is an error.
+- Unknown keys are rejected, so a typo such as `baseUrl` fails instead of being ignored.
+- Prefer the key out of the file? Leave `api_key` out and export `KOMIT_API_KEY` instead.
+- An exported `KOMIT_*` variable overrides the file. When moving to the file, remove old `export KOMIT_*` lines from your shell profile; `komit status` shows where each value came from.
+
+komit exits with an error if a required setting is missing.
 
 ## Running komit
 
@@ -33,7 +67,7 @@ The menu offers the generated subjects, `↻ Regenerate`, and `✎ Write my own`
 | `-n`, `--count <n>` | Number of candidates, 1–5 (default 2). Cannot be combined with `-y` unless `-n 1` |
 | `--dry-run` | Print the candidates and exit without committing. With `-a`, changes stay staged |
 | `--no-push` | Commit without pushing |
-| `--model <name>` | Override `KOMIT_MODEL` |
+| `--model <name>` | Override `KOMIT_MODEL` and `model` |
 | `-V`, `--version` | Print version and exit |
 | `-h`, `--help` | Print help and exit |
 
@@ -56,8 +90,9 @@ The interactive menu needs a terminal. In scripts or with piped stdin, use `-y` 
 
 ```
 $ komit status
-Base URL   http://127.0.0.1:11434/v1
-Model      gemma3:4b
+Config     /Users/you/.config/komit/config.json
+Base URL   http://127.0.0.1:11434/v1 (file)
+Model      gemma3:4b (env)
 API key    not set
 Reasoning  not set
 
