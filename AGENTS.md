@@ -22,8 +22,10 @@ export KOMIT_API_KEY=            # optional; sent as Authorization: Bearer
 export KOMIT_REASONING_EFFORT=   # optional; sent as reasoning_effort, e.g. none
 ```
 
-Settings can also live in `~/.config/komit/config.json` (keys `base_url`, `model`,
+Settings can also live in `~/.config/komit/config.toml` (keys `base_url`, `model`,
 `api_key`, `reasoning_effort`; path override `KOMIT_CONFIG`). Env vars override the file.
+Run `komit config edit` to write the commented template when missing and open the file in
+`$VISUAL`, `$EDITOR`, or `open -W -t`.
 `scripts/dev.sh` also loads `KOMIT_*` variables from a gitignored `.env` file. No build
 step is required before running; use `scripts/dev.sh build` for a versioned binary.
 
@@ -44,10 +46,10 @@ static analysis.
 ## Conventions
 
 - **One file per concern, single `package main`.** Keep the existing split: `main.go`
-  (flags, flow, exit codes), `config.go` (env and config file), `git.go` (git operations), `ai.go`
-  (chat-completions client), `clean.go` (subject cleanup), `prompt.go` (interactive
-  selection), `status.go` (`komit status`). Add new behavior to the matching file rather
-  than creating a new package.
+  (flags, flow, exit codes), `config.go` (env and config file, `komit config edit`), `git.go`
+  (git operations), `ai.go` (chat-completions client), `clean.go` (subject cleanup), `prompt.go`
+  (interactive selection), `status.go` (`komit status`). Add new behavior to the matching file
+  rather than creating a new package.
 - **Standard library first.** Do not add a dependency unless it clearly earns its place
   (see `CONTRIBUTING.md`). Keep `go.mod` tidy and minimal.
 - **Subject rules live only in `clean.go`.** Model output goes through

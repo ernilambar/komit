@@ -1,5 +1,10 @@
 # Changelog
 
+## X.X.X - YYYY-MM-DD
+- Added: komit config edit command
+- Changed: Config file is now config.toml
+- Changed: komit status marks the config file as found or not found
+
 ## 0.1.7 - 2026-11-30
 - Added: -d short flag for --dry-run
 - Fixed: --dry-run -a no longer stages changes

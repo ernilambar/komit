@@ -4,31 +4,29 @@ Configuration, flags, examples, status checks, and what gets sent to the model.
 
 ## Configuration
 
-komit reads settings from `~/.config/komit/config.json` (or `$XDG_CONFIG_HOME/komit/config.json`). The file is read on every run, so edits apply in every open terminal without re-sourcing your shell.
+komit reads settings from `~/.config/komit/config.toml` (or `$XDG_CONFIG_HOME/komit/config.toml`). The file is read on every run, so edits apply in every open terminal without re-sourcing your shell.
+
+Run `komit config edit` to open the file in your editor. It is created from a commented template, with mode `600`, when missing. The editor is `$VISUAL`, then `$EDITOR`, then `open -W -t`. After the editor closes, komit re-reads the file and exits 1 if it has a syntax error or an unknown key, so you can fix it and run the command again.
 
 A hosted provider, with everything in one file:
 
-```json
-{
-  "base_url": "https://api.openai.com/v1",
-  "model": "gpt-5-mini",
-  "api_key": "sk-..."
-}
+```toml
+base_url = "https://api.openai.com/v1"
+model = "gpt-5-mini"
+api_key = "sk-..."
 ```
 
 ```sh
-chmod 600 ~/.config/komit/config.json
+chmod 600 ~/.config/komit/config.toml
 ```
 
 komit warns when the file contains `api_key` and is readable by other users.
 
 A local server such as Ollama needs no key:
 
-```json
-{
-  "base_url": "http://127.0.0.1:11434/v1",
-  "model": "gemma3:4b"
-}
+```toml
+base_url = "http://127.0.0.1:11434/v1"
+model = "gemma3:4b"
 ```
 
 | File key | Env override | Required | Description |
@@ -52,6 +50,7 @@ komit exits with an error if a required setting is missing.
 ```sh
 komit [flags]
 komit status
+komit config edit
 ```
 
 Stage changes, then run `komit`. It sends the staged diff to the model, shows the candidates, commits the one you pick, and pushes the branch (`git push -u origin HEAD` if it has no upstream).
@@ -90,7 +89,7 @@ The interactive menu needs a terminal. In scripts or with piped stdin, use `-y` 
 
 ```
 $ komit status
-Config     /Users/you/.config/komit/config.json
+Config     /Users/you/.config/komit/config.toml (found)
 Base URL   http://127.0.0.1:11434/v1 (file)
 Model      gemma3:4b (env)
 API key    not set

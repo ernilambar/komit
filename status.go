@@ -105,13 +105,13 @@ func orNotSet(v string) string {
 
 // describeFile shows the config file path and whether it exists.
 func describeFile(cfg config) string {
-	switch {
-	case cfg.Path == "":
+	if cfg.Path == "" {
 		return "not set"
-	case !cfg.FileFound:
+	}
+	if !cfg.FileFound {
 		return cfg.Path + " (not found)"
 	}
-	return cfg.Path
+	return cfg.Path + " (found)"
 }
 
 // withSource appends where a value came from, e.g. "(env)" or "(file)".
