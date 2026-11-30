@@ -65,7 +65,7 @@ The menu offers the generated subjects, `↻ Regenerate`, and `✎ Write my own`
 | `-a`, `--all` | Stage all changes first, including untracked files (`git add -A`) |
 | `-y`, `--yes` | Commit the first suggestion without prompting |
 | `-n`, `--count <n>` | Number of candidates, 1–5 (default 2). Cannot be combined with `-y` unless `-n 1` |
-| `--dry-run` | Print the candidates and exit without committing. With `-a`, changes stay staged |
+| `-d`, `--dry-run` | Print the candidates and exit without committing. With `-a`, previews all changes without staging them |
 | `--no-push` | Commit without pushing |
 | `--model <name>` | Override `KOMIT_MODEL` and `model` |
 | `-V`, `--version` | Print version and exit |

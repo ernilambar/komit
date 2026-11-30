@@ -1,8 +1,10 @@
 package main
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -236,6 +238,91 @@ func TestPush(t *testing.T) {
 		run("checkout", "-q", "--detach")
 		if err := push(); !errors.Is(err, errDetached) {
 			t.Fatalf("err = %v, want errDetached", err)
+		}
+	})
+}
+
+func TestPreviewAllLeavesRealIndex(t *testing.T) {
+	setup := func(t *testing.T) (dir string, run func(args ...string)) {
+		t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
+		// t.Setenv restores GIT_INDEX_FILE after the test; previewAll sets it.
+		t.Setenv("GIT_INDEX_FILE", "")
+		os.Unsetenv("GIT_INDEX_FILE")
+		dir = t.TempDir()
+		run = func(args ...string) {
+			t.Helper()
+			cmd := exec.Command("git", args...)
+			cmd.Dir = dir
+			if out, err := cmd.CombinedOutput(); err != nil {
+				t.Fatalf("git %v: %v\n%s", args, err, out)
+			}
+		}
+		run("init", "-q")
+		run("config", "user.name", "t")
+		run("config", "user.email", "t@example.com")
+		t.Chdir(dir)
+		return dir, run
+	}
+	write := func(t *testing.T, dir, name, content string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	preview := func(t *testing.T) string {
+		t.Helper()
+		cleanup, err := previewAll()
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer cleanup()
+		files, err := stagedFiles()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return files
+	}
+
+	t.Run("existing index", func(t *testing.T) {
+		dir, run := setup(t)
+		write(t, dir, "a.txt", "a\n")
+		write(t, dir, "b.txt", "b\n")
+		run("add", ".")
+		run("commit", "-q", "-m", "Init")
+		write(t, dir, "a.txt", "a2\n")
+		run("add", "a.txt")
+		write(t, dir, "b.txt", "b2\n")
+		write(t, dir, "c.txt", "c\n")
+		indexPath := filepath.Join(dir, ".git", "index")
+		before, err := os.ReadFile(indexPath)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		files := preview(t)
+		for _, want := range []string{"M\ta.txt", "M\tb.txt", "A\tc.txt"} {
+			if !strings.Contains(files, want) {
+				t.Errorf("preview is missing %q in %q", want, files)
+			}
+		}
+		after, err := os.ReadFile(indexPath)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !bytes.Equal(before, after) {
+			t.Error("real index changed")
+		}
+	})
+
+	t.Run("no index yet", func(t *testing.T) {
+		dir, _ := setup(t)
+		write(t, dir, "a.txt", "a\n")
+
+		if files := preview(t); !strings.Contains(files, "A\ta.txt") {
+			t.Errorf("preview = %q, want a.txt added", files)
+		}
+		if _, err := os.Stat(filepath.Join(dir, ".git", "index")); !errors.Is(err, fs.ErrNotExist) {
+			t.Errorf("real index was created: %v", err)
 		}
 	})
 }

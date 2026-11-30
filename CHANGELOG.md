@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.7 - 2026-11-30
+- Added: -d short flag for --dry-run
+- Fixed: --dry-run -a no longer stages changes
+
 ## 0.1.6 - 2026-11-30
 - Fixed: Subjects describe the whole diff, not one part of it
 

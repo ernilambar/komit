@@ -40,7 +40,7 @@ func run() int {
 	// ContinueOnError keeps pflag from exiting 2, outside the exit-code contract.
 	pflag.CommandLine.Init(os.Args[0], pflag.ContinueOnError)
 	var opts options
-	pflag.BoolVar(&opts.dryRun, "dry-run", false, "print subjects without committing")
+	pflag.BoolVarP(&opts.dryRun, "dry-run", "d", false, "print subjects without committing")
 	pflag.BoolVar(&opts.noPush, "no-push", false, "commit without pushing")
 	pflag.BoolVarP(&opts.all, "all", "a", false, "stage all changes, including untracked files")
 	pflag.StringVar(&opts.model, "model", "", "model to use (overrides KOMIT_MODEL)")
@@ -105,7 +105,14 @@ func run() int {
 			return 1
 		}
 	}
-	if opts.all {
+	if opts.all && opts.dryRun {
+		cleanup, err := previewAll()
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "komit:", err)
+			return 1
+		}
+		defer cleanup()
+	} else if opts.all {
 		if err := stageAll(); err != nil {
 			fmt.Fprintln(os.Stderr, "komit:", err)
 			return 1

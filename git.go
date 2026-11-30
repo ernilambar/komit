@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
 	"strings"
@@ -70,6 +71,45 @@ func stageAll() error {
 		return fmt.Errorf("git add -A: %w", err)
 	}
 	return nil
+}
+
+// previewAll stages all changes into a temporary copy of the index and points
+// every later git call at it, so a dry run never changes the real index. The
+// returned cleanup removes the copy.
+func previewAll() (cleanup func(), err error) {
+	out, err := gitOutput("rev-parse", "--git-path", "index")
+	if err != nil {
+		return nil, fmt.Errorf("git rev-parse --git-path index: %w", err)
+	}
+	index, err := os.ReadFile(strings.TrimSpace(out))
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return nil, err
+	}
+	// $TMPDIR, not .git: a copy left behind by Ctrl+C must not litter the repo.
+	tmp, err := os.CreateTemp("", "komit-index-*")
+	if err != nil {
+		return nil, err
+	}
+	cleanup = func() { _ = os.Remove(tmp.Name()) }
+	_, err = tmp.Write(index)
+	if cerr := tmp.Close(); err == nil {
+		err = cerr
+	}
+	if err == nil && len(index) == 0 {
+		// git rejects an empty index file; let it create one from scratch.
+		err = os.Remove(tmp.Name())
+	}
+	if err == nil {
+		err = os.Setenv("GIT_INDEX_FILE", tmp.Name())
+	}
+	if err == nil {
+		err = stageAll()
+	}
+	if err != nil {
+		cleanup()
+		return nil, err
+	}
+	return cleanup, nil
 }
 
 func checkStaged() error {
