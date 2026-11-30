@@ -1,6 +1,6 @@
 # Changelog
 
-## X.X.X - YYYY-MM-DD
+## 0.1.8 - 2026-11-30
 - Changed: Config file is now config.toml
 - Changed: komit status marks the config file as found or not found
 

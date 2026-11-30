@@ -83,6 +83,16 @@ func TestLoadConfig(t *testing.T) {
 			file:    ptr("baseUrl = \"x\"\n"),
 			wantErr: `unknown key "baseUrl"`,
 		},
+		{
+			name:    "unknown keys",
+			file:    ptr("a = \"1\"\nb = \"2\"\n"),
+			wantErr: `unknown keys "a", "b"`,
+		},
+		{
+			name:    "wrong value type",
+			file:    ptr("model = 5\n"),
+			wantErr: `incompatible types`,
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -159,6 +169,31 @@ func TestValidateMentionsConfigFile(t *testing.T) {
 	want := "KOMIT_BASE_URL and KOMIT_MODEL not set (or base_url and model in " + path + ")"
 	if err == nil || err.Error() != want {
 		t.Errorf("err = %v, want %q", err, want)
+	}
+}
+
+func TestValidate(t *testing.T) {
+	tests := []struct {
+		name string
+		cfg  config
+		want string
+	}{
+		{"all set", config{BaseURL: "http://h", Model: "m"}, ""},
+		{"both missing, no path", config{}, "KOMIT_BASE_URL and KOMIT_MODEL not set"},
+		{"model missing", config{BaseURL: "http://h", Path: "/p"}, "KOMIT_MODEL not set (or model in /p)"},
+		{"base URL missing", config{Model: "m", Path: "/p"}, "KOMIT_BASE_URL not set (or base_url in /p)"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := tt.cfg.validate()
+			got := ""
+			if err != nil {
+				got = err.Error()
+			}
+			if got != tt.want {
+				t.Errorf("validate() = %q, want %q", got, tt.want)
+			}
+		})
 	}
 }
 
