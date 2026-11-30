@@ -55,7 +55,7 @@ func run() int {
 	}
 
 	if *showHelp {
-		fmt.Fprintf(os.Stdout, "Usage of %s:\n%s", os.Args[0], usageText(pflag.CommandLine))
+		fmt.Printf("Usage of %s:\n%s", os.Args[0], usageText(pflag.CommandLine))
 		return 0
 	}
 	if *showVersion {
