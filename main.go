@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"runtime"
+	"strings"
 
 	"charm.land/huh/v2"
 	"github.com/spf13/pflag"
@@ -54,8 +55,7 @@ func run() int {
 	}
 
 	if *showHelp {
-		pflag.CommandLine.SetOutput(os.Stdout)
-		pflag.Usage()
+		fmt.Fprintf(os.Stdout, "Usage of %s:\n%s", os.Args[0], usageText(pflag.CommandLine))
 		return 0
 	}
 	if *showVersion {
@@ -177,4 +177,31 @@ func validateFlags(opts options, countSet bool) error {
 		return fmt.Errorf("-y commits a single subject; remove -n or use -n 1")
 	}
 	return nil
+}
+
+// usageText renders fs flag help without the "[=true|false]" suffix that pflag
+// appends to boolean flags; a bare flag already means true.
+func usageText(fs *pflag.FlagSet) string {
+	var names, usages []string
+	width := 0
+	for _, line := range strings.Split(strings.TrimSuffix(fs.FlagUsages(), "\n"), "\n") {
+		line = strings.ReplaceAll(line, "[=true|false]", "")
+		body := strings.TrimLeft(line, " ")
+		name, usage := line[:len(line)-len(body)], body
+		if i := strings.Index(body, "   "); i >= 0 {
+			name, usage = name+body[:i], strings.TrimSpace(body[i:])
+		}
+		width = max(width, len(name))
+		names = append(names, name)
+		usages = append(usages, usage)
+	}
+
+	var b strings.Builder
+	for i, name := range names {
+		b.WriteString(name)
+		b.WriteString(strings.Repeat(" ", width-len(name)+2))
+		b.WriteString(usages[i])
+		b.WriteString("\n")
+	}
+	return b.String()
 }
