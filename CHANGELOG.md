@@ -1,7 +1,6 @@
 # Changelog
 
 ## X.X.X - YYYY-MM-DD
-- Added: komit config edit command
 - Changed: Config file is now config.toml
 - Changed: komit status marks the config file as found or not found
 

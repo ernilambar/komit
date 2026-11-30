@@ -32,17 +32,6 @@ func configBody(kv map[string]string) string {
 	return b.String()
 }
 
-// editorScript writes an executable shell script that receives the config path
-// as $1, and returns its path.
-func editorScript(t *testing.T, body string) string {
-	t.Helper()
-	path := filepath.Join(t.TempDir(), "editor.sh")
-	if err := os.WriteFile(path, []byte("#!/bin/sh\n"+body+"\n"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	return path
-}
-
 func writeConfig(t *testing.T, path, content string) {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
@@ -82,11 +71,6 @@ func TestLoadConfig(t *testing.T) {
 		{
 			name: "empty file",
 			file: ptr(""),
-			want: config{},
-		},
-		{
-			name: "template is an empty config",
-			file: ptr(configTemplate),
 			want: config{},
 		},
 		{
@@ -155,15 +139,15 @@ func TestConfigPath(t *testing.T) {
 		t.Errorf("XDG = %q, %v", got, explicit)
 	}
 
-	t.Setenv("KOMIT_CONFIG", "/custom.json")
-	if got, explicit := configPath(); got != "/custom.json" || !explicit {
+	t.Setenv("KOMIT_CONFIG", "/custom.toml")
+	if got, explicit := configPath(); got != "/custom.toml" || !explicit {
 		t.Errorf("KOMIT_CONFIG = %q, %v", got, explicit)
 	}
 }
 
 func TestLoadConfigMissingExplicitFile(t *testing.T) {
 	isolateConfig(t)
-	t.Setenv("KOMIT_CONFIG", filepath.Join(t.TempDir(), "missing.json"))
+	t.Setenv("KOMIT_CONFIG", filepath.Join(t.TempDir(), "missing.toml"))
 	if _, err := loadConfig(); err == nil {
 		t.Fatal("want error for missing KOMIT_CONFIG file")
 	}
@@ -208,95 +192,6 @@ func TestLoadConfigFileExposed(t *testing.T) {
 			}
 			if got := cfg.exposedWarning() != ""; got != tt.want {
 				t.Errorf("exposedWarning set = %v, want %v", got, tt.want)
-			}
-		})
-	}
-}
-
-func TestRunConfigEdit(t *testing.T) {
-	const validBody = "printf 'base_url = \"http://x\"\\nmodel = \"m\"\\n' > \"$1\"\n"
-	tests := []struct {
-		name     string
-		body     string
-		wantExit int
-		wantFile string
-	}{
-		{"creates the template when missing", "true", 0, configTemplate},
-		{"keeps valid edits", validBody, 0, "base_url = \"http://x\"\nmodel = \"m\"\n"},
-		{"rejects invalid syntax", "printf 'base_url = \\n' > \"$1\"", 1, ""},
-		{"rejects unknown keys", "printf 'baseUrl = \"x\"\\n' > \"$1\"", 1, ""},
-		{"fails when the editor fails", "exit 1", 1, ""},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			path := isolateConfig(t)
-			t.Setenv("VISUAL", "")
-			t.Setenv("EDITOR", editorScript(t, tt.body))
-			if got := runConfig([]string{"edit"}); got != tt.wantExit {
-				t.Fatalf("exit = %d, want %d", got, tt.wantExit)
-			}
-			info, err := os.Stat(path)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if perm := info.Mode().Perm(); perm != 0o600 {
-				t.Errorf("mode = %v, want 0600", perm)
-			}
-			if tt.wantFile == "" {
-				return
-			}
-			data, err := os.ReadFile(path)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if string(data) != tt.wantFile {
-				t.Errorf("file = %q, want %q", data, tt.wantFile)
-			}
-		})
-	}
-}
-
-func TestRunConfigEditCreatesExplicitPath(t *testing.T) {
-	isolateConfig(t)
-	path := filepath.Join(t.TempDir(), "nested", "custom.toml")
-	t.Setenv("KOMIT_CONFIG", path)
-	t.Setenv("VISUAL", "")
-	t.Setenv("EDITOR", editorScript(t, "true"))
-	if got := runConfig([]string{"edit"}); got != 0 {
-		t.Fatalf("exit = %d, want 0", got)
-	}
-	if _, err := os.Stat(path); err != nil {
-		t.Fatal(err)
-	}
-}
-
-func TestRunConfigUsage(t *testing.T) {
-	isolateConfig(t)
-	for _, args := range [][]string{nil, {"path"}, {"edit", "extra"}} {
-		if got := runConfig(args); got != 1 {
-			t.Errorf("runConfig(%q) = %d, want 1", args, got)
-		}
-	}
-}
-
-func TestEditorWords(t *testing.T) {
-	tests := []struct {
-		name   string
-		visual string
-		editor string
-		want   []string
-	}{
-		{"VISUAL wins", "vim", "nano", []string{"vim"}},
-		{"EDITOR fallback", "", "nano", []string{"nano"}},
-		{"Editor args kept", "", "code -w", []string{"code", "-w"}},
-		{"TextEdit fallback", "", "", []string{"open", "-W", "-t"}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Setenv("VISUAL", tt.visual)
-			t.Setenv("EDITOR", tt.editor)
-			if got := editorWords(); !slices.Equal(got, tt.want) {
-				t.Errorf("editorWords() = %q, want %q", got, tt.want)
 			}
 		})
 	}

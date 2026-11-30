@@ -6,7 +6,6 @@ import (
 	"io"
 	"io/fs"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 
@@ -16,26 +15,6 @@ import (
 // --- config file format: the only TOML-specific code ---
 
 const configFileName = "config.toml"
-
-// configTemplate is written by "komit config edit" when the file is missing.
-const configTemplate = `# komit configuration
-# Environment variables (KOMIT_*) override values here.
-# Edits apply on the next run. Check with: komit status
-
-# OpenAI-compatible API base URL (required).
-# Example: http://127.0.0.1:11434/v1 for Ollama
-base_url = ""
-
-# Model name (required). Example: gemma3:4b
-model = ""
-
-# API key, sent as "Authorization: Bearer <key>". Leave empty for local servers.
-# Keep this file private: chmod 600
-api_key = ""
-
-# Optional. Sent as reasoning_effort, e.g. "none" to skip thinking.
-reasoning_effort = ""
-`
 
 // fileConfig is the config file. All keys are optional.
 type fileConfig struct {
@@ -159,78 +138,6 @@ func readConfigFile(path string, explicit bool) (fileConfig, fs.FileMode, bool, 
 		return fc, 0, true, fmt.Errorf("config file %s: %w", path, err)
 	}
 	return fc, info.Mode().Perm(), true, nil
-}
-
-// runConfig implements "komit config edit": it opens the config file in the
-// user's editor, creating it from the template when missing, then re-reads it.
-func runConfig(args []string) int {
-	if len(args) != 1 || args[0] != "edit" {
-		fmt.Fprintln(os.Stderr, "usage: komit config edit")
-		return 1
-	}
-	path, _ := configPath()
-	if path == "" {
-		fmt.Fprintln(os.Stderr, "komit: config file path not found")
-		return 1
-	}
-	if err := ensureConfigFile(path); err != nil {
-		fmt.Fprintln(os.Stderr, "komit:", err)
-		return 1
-	}
-	if err := openEditor(path); err != nil {
-		fmt.Fprintln(os.Stderr, "komit:", err)
-		return 1
-	}
-	cfg, err := loadConfig()
-	if err != nil {
-		fmt.Fprintln(os.Stderr, "komit:", err)
-		return 1
-	}
-	fmt.Printf("Config saved: %s\n", path)
-	if w := cfg.exposedWarning(); w != "" {
-		fmt.Fprintln(os.Stderr, "komit: warning:", w)
-	}
-	return 0
-}
-
-// ensureConfigFile creates the config file from the template when missing. The
-// file may hold api_key, so it is private from the start.
-func ensureConfigFile(path string) error {
-	if _, err := os.Stat(path); err == nil {
-		return nil
-	} else if !errors.Is(err, fs.ErrNotExist) {
-		return fmt.Errorf("config file: %w", err)
-	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return fmt.Errorf("config file: %w", err)
-	}
-	if err := os.WriteFile(path, []byte(configTemplate), 0o600); err != nil {
-		return fmt.Errorf("config file: %w", err)
-	}
-	return nil
-}
-
-// openEditor runs the editor on path with the terminal attached, waiting for it
-// to exit. It uses $VISUAL, then $EDITOR, then TextEdit on macOS.
-func openEditor(path string) error {
-	words := editorWords()
-	cmd := exec.Command(words[0], append(words[1:], path)...)
-	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
-	if err := cmd.Run(); err != nil {
-		return fmt.Errorf("editor: %w", err)
-	}
-	return nil
-}
-
-// editorWords returns the editor command and its arguments. Editor values may
-// carry arguments, e.g. EDITOR="code -w"; those are split on whitespace.
-func editorWords() []string {
-	for _, name := range []string{"VISUAL", "EDITOR"} {
-		if words := strings.Fields(os.Getenv(name)); len(words) > 0 {
-			return words
-		}
-	}
-	return []string{"open", "-W", "-t"}
 }
 
 // exposedWarning returns the permission warning, or "" when there is none.

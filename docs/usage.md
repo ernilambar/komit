@@ -6,7 +6,7 @@ Configuration, flags, examples, status checks, and what gets sent to the model.
 
 komit reads settings from `~/.config/komit/config.toml` (or `$XDG_CONFIG_HOME/komit/config.toml`). The file is read on every run, so edits apply in every open terminal without re-sourcing your shell.
 
-Run `komit config edit` to open the file in your editor. It is created from a commented template, with mode `600`, when missing. The editor is `$VISUAL`, then `$EDITOR`, then `open -W -t`. After the editor closes, komit re-reads the file and exits 1 if it has a syntax error or an unknown key, so you can fix it and run the command again.
+Run `komit status` to see the path komit reads, then edit the file in any editor. komit rejects syntax errors and unknown keys.
 
 A hosted provider, with everything in one file:
 
@@ -50,7 +50,6 @@ komit exits with an error if a required setting is missing.
 ```sh
 komit [flags]
 komit status
-komit config edit
 ```
 
 Stage changes, then run `komit`. It sends the staged diff to the model, shows the candidates, commits the one you pick, and pushes the branch (`git push -u origin HEAD` if it has no upstream).

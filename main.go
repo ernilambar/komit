@@ -36,9 +36,6 @@ func run() int {
 	if len(os.Args) > 1 && os.Args[1] == "status" {
 		return runStatus(os.Args[2:])
 	}
-	if len(os.Args) > 1 && os.Args[1] == "config" {
-		return runConfig(os.Args[2:])
-	}
 
 	// ContinueOnError keeps pflag from exiting 2, outside the exit-code contract.
 	pflag.CommandLine.Init(os.Args[0], pflag.ContinueOnError)
@@ -51,10 +48,6 @@ func run() int {
 	pflag.IntVarP(&opts.count, "count", "n", 2, "number of subject candidates (1-5)")
 	showVersion := pflag.BoolP("version", "V", false, "print version and exit")
 	showHelp := pflag.BoolP("help", "h", false, "print help and exit")
-	pflag.Usage = func() {
-		out := pflag.CommandLine.Output()
-		_, _ = fmt.Fprintf(out, "Usage:\n  komit [flags]\n  komit status\n  komit config edit\n\nFlags:\n%s", pflag.CommandLine.FlagUsages())
-	}
 	if err := pflag.CommandLine.Parse(os.Args[1:]); err != nil {
 		fmt.Fprintln(os.Stderr, "komit:", err)
 		return 1
