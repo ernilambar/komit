@@ -247,7 +247,9 @@ func TestPreviewAllLeavesRealIndex(t *testing.T) {
 		t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
 		// t.Setenv restores GIT_INDEX_FILE after the test; previewAll sets it.
 		t.Setenv("GIT_INDEX_FILE", "")
-		os.Unsetenv("GIT_INDEX_FILE")
+		if err := os.Unsetenv("GIT_INDEX_FILE"); err != nil {
+			t.Fatal(err)
+		}
 		dir = t.TempDir()
 		run = func(args ...string) {
 			t.Helper()
