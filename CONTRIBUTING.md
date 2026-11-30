@@ -37,7 +37,7 @@ Single `package main`, one file per concern:
 | File | Responsibility |
 |---|---|
 | `main.go` | Flag parsing, validation, top-level flow, exit codes |
-| `config.go` | `KOMIT_*` environment variables and validation |
+| `config.go` | `KOMIT_*` environment variables, `config.toml` file, and validation |
 | `git.go` | Staging, staged diff, commit, push |
 | `ai.go` | Chat-completions client and system prompt |
 | `clean.go` | Subject cleanup rules (tested in `clean_test.go`) |

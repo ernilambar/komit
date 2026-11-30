@@ -37,7 +37,11 @@ func decodeConfig(r io.Reader) (fileConfig, error) {
 		for i, key := range undecoded {
 			keys[i] = fmt.Sprintf("%q", key.String())
 		}
-		return fileConfig{}, fmt.Errorf("unknown key %s", strings.Join(keys, ", "))
+		noun := "key"
+		if len(keys) > 1 {
+			noun = "keys"
+		}
+		return fileConfig{}, fmt.Errorf("unknown %s %s", noun, strings.Join(keys, ", "))
 	}
 	return fc, nil
 }
