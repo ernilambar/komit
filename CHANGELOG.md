@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.1.6 - 2026-11-30
+- Fixed: Subjects describe the whole diff, not one part of it
+
 ## 0.1.5 - 2026-11-29
 - Added: Config file at ~/.config/komit/config.json, overridden by KOMIT_* env vars
 - Added: komit status shows whether each setting came from env or the config file

@@ -71,9 +71,12 @@ Rules:
 - Describe the intent of the main change, not a list of edits.
 - Name the specific component, file or behavior that changed.
 - Avoid vague verbs and objects such as "Update code" or "Change files".
-- Make each subject meaningfully different from the others.
+- Every subject must describe the whole diff, never just one part of it.
+- If the parts are one change (e.g. X replaced by Y), say so: "Replace X with Y".
+- If the parts are unrelated, join them if they fit; otherwise name the dominant one.
+- Vary wording or emphasis between subjects, not which part they describe.
 
-Return exactly %d subjects, one per line, nothing else.`, maxSubjectLen, n)
+Return up to %d subjects, one per line, nothing else.`, maxSubjectLen, n)
 }
 
 // regenerateTemperature adds variety when the user rejects the first list;

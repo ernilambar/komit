@@ -5,8 +5,23 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
+
+// TestSystemPromptWholeDiff guards the rules that stop the model from returning
+// one subject per part of the diff.
+func TestSystemPromptWholeDiff(t *testing.T) {
+	prompt := systemPrompt(2)
+	for _, want := range []string{
+		"Every subject must describe the whole diff",
+		"Return up to 2 subjects",
+	} {
+		if !strings.Contains(prompt, want) {
+			t.Errorf("systemPrompt(2) is missing %q", want)
+		}
+	}
+}
 
 func TestSuggestSubjectsEmptyReply(t *testing.T) {
 	tests := []struct {
