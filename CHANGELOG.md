@@ -1,12 +1,9 @@
 # Changelog
 
-## X.X.X - YYYY-MM-DD
+## 0.1.9 - 2026-12-07
 - Added: count and push config keys
-- Added: staged change summary before the menu
-- Added: progress spinner with -y
 - Changed: -n defaults to 1 and accepts only 1 or 2
 - Changed: With two subjects, the second is a shorter, broader version of the first
-- Changed: --help shows a description, komit status and a push warning
 
 ## 0.1.8 - 2026-11-30
 - Changed: Config file is now config.toml
