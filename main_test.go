@@ -20,6 +20,7 @@ func TestResolveSettings(t *testing.T) {
 		{"file values", config{Count: 2, Push: false}, options{}, false, false, false, 2, false},
 		{"count flag wins", config{Count: 2, Push: true}, options{count: 1}, true, false, false, 1, true},
 		{"yes forces one", config{Count: 2, Push: true}, options{yes: true}, false, false, false, 1, true},
+		{"yes ignored in dry run", config{Count: 2, Push: true}, options{yes: true, dryRun: true}, false, false, false, 2, true},
 		{"push flag wins", config{Count: 1, Push: false}, options{push: true}, false, true, false, 1, true},
 		{"no-push wins", config{Count: 1, Push: true}, options{noPush: true}, false, false, true, 1, false},
 		{"no-push false wins", config{Count: 1, Push: false}, options{noPush: false}, false, false, true, 1, true},
@@ -48,6 +49,7 @@ func TestValidateFlags(t *testing.T) {
 		{"count negative", options{count: -1}, true, false, false, "-n must be 1 or 2, got -1"},
 		{"count too high", options{count: 3}, true, false, false, "-n must be 1 or 2, got 3"},
 		{"yes with multiple", options{count: 2, yes: true}, true, false, false, "-y commits a single subject"},
+		{"yes with multiple in dry run", options{count: 2, yes: true, dryRun: true}, true, false, false, ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

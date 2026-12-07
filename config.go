@@ -77,7 +77,7 @@ type config struct {
 	// FileExposed reports whether the file holds api_key and is readable by
 	// group or others.
 	FileExposed bool
-	// Sources maps each resolved env name to "env" or "file".
+	// Sources maps each resolved env name, plus "count" and "push", to "env" or "file".
 	Sources map[string]string
 }
 
@@ -102,9 +102,11 @@ func loadConfig() (config, error) {
 	}
 	if file.Count != nil {
 		cfg.Count = *file.Count
+		cfg.Sources["count"] = "file"
 	}
 	if file.Push != nil {
 		cfg.Push = *file.Push
+		cfg.Sources["push"] = "file"
 	}
 	cfg.BaseURL = strings.TrimRight(cfg.resolve("KOMIT_BASE_URL", file.BaseURL), "/")
 	cfg.Model = cfg.resolve("KOMIT_MODEL", file.Model)

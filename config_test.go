@@ -140,16 +140,17 @@ func TestLoadConfigCountAndPush(t *testing.T) {
 		content   string
 		wantCount int
 		wantPush  bool
+		wantSrc   string // sources of count and push, e.g. "file,"
 		wantErr   string
 	}{
-		{"defaults", "", 1, true, ""},
-		{"file values", "count = 2\npush = false\n", 2, false, ""},
-		{"absent push keeps default", "count = 2\n", 2, true, ""},
-		{"push true", "push = true\n", 1, true, ""},
-		{"count zero", "count = 0\n", 0, false, "count must be 1 or 2, got 0"},
-		{"count negative", "count = -1\n", 0, false, "count must be 1 or 2, got -1"},
-		{"count too high", "count = 3\n", 0, false, "count must be 1 or 2, got 3"},
-		{"count wrong type", "count = \"2\"\n", 0, false, "incompatible types"},
+		{"defaults", "", 1, true, ",", ""},
+		{"file values", "count = 2\npush = false\n", 2, false, "file,file", ""},
+		{"absent push keeps default", "count = 2\n", 2, true, "file,", ""},
+		{"push true", "push = true\n", 1, true, ",file", ""},
+		{"count zero", "count = 0\n", 0, false, "", "count must be 1 or 2, got 0"},
+		{"count negative", "count = -1\n", 0, false, "", "count must be 1 or 2, got -1"},
+		{"count too high", "count = 3\n", 0, false, "", "count must be 1 or 2, got 3"},
+		{"count wrong type", "count = \"2\"\n", 0, false, "", "incompatible types"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -167,6 +168,9 @@ func TestLoadConfigCountAndPush(t *testing.T) {
 			}
 			if cfg.Count != tt.wantCount || cfg.Push != tt.wantPush {
 				t.Errorf("Count, Push = %d, %v; want %d, %v", cfg.Count, cfg.Push, tt.wantCount, tt.wantPush)
+			}
+			if src := cfg.Sources["count"] + "," + cfg.Sources["push"]; src != tt.wantSrc {
+				t.Errorf("sources = %q, want %q", src, tt.wantSrc)
 			}
 		})
 	}

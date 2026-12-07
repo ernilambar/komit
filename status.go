@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strconv"
 	"time"
 )
 
@@ -24,6 +25,8 @@ func runStatus(args []string) int {
 	fmt.Printf("Model      %s\n", withSource(orNotSet(cfg.Model), cfg.Sources["KOMIT_MODEL"]))
 	fmt.Printf("API key    %s\n", withSource(describeKey(cfg.APIKey), cfg.Sources["KOMIT_API_KEY"]))
 	fmt.Printf("Reasoning  %s\n", withSource(orNotSet(cfg.ReasoningEffort), cfg.Sources["KOMIT_REASONING_EFFORT"]))
+	fmt.Printf("Count      %s\n", withSource(strconv.Itoa(cfg.Count), cfg.Sources["count"]))
+	fmt.Printf("Push       %s\n", withSource(strconv.FormatBool(cfg.Push), cfg.Sources["push"]))
 	fmt.Println()
 
 	if w := cfg.exposedWarning(); w != "" {

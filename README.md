@@ -125,7 +125,7 @@ The menu offers the generated subjects, `↻ Regenerate`, and `✎ Write my own`
 |---|---|
 | `-a`, `--all` | Stage all changes first, including untracked files (`git add -A`) |
 | `-y`, `--yes` | Commit the first suggestion without prompting |
-| `-n`, `--count <n>` | Number of candidates, 1 or 2 (default 1, or `count`). With 2, the first is specific and the second shorter and broader. Cannot be combined with `-y` unless `-n 1` |
+| `-n`, `--count <n>` | Number of candidates, 1 or 2 (default 1, or `count`). With 2, the first is specific and the second shorter and broader. Cannot be combined with `-y` unless `-n 1` or `--dry-run`; `-y` uses 1, ignoring `count` from the config file |
 | `-d`, `--dry-run` | Print the candidates and exit without committing. With `-a`, previews all changes without staging them |
 | `--push` | Push after committing, overriding `push = false` |
 | `--no-push` | Commit without pushing, overriding `push = true` |
@@ -157,6 +157,8 @@ Base URL   http://127.0.0.1:11434/v1 (file)
 Model      gemma3:4b (env)
 API key    not set
 Reasoning  not set
+Count      2 (file)
+Push       true
 
 ✓ Server reachable        42ms
 ✓ Model available

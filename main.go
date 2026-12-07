@@ -51,7 +51,7 @@ func run() int {
 	pflag.BoolVarP(&opts.all, "all", "a", false, "stage all changes, including untracked files")
 	pflag.StringVar(&opts.model, "model", "", "model to use (overrides KOMIT_MODEL)")
 	pflag.BoolVarP(&opts.yes, "yes", "y", false, "commit the first suggestion without prompting")
-	pflag.IntVarP(&opts.count, "count", "n", 1, fmt.Sprintf("number of subjects, 1 or %d", maxCount))
+	pflag.IntVarP(&opts.count, "count", "n", 1, fmt.Sprintf("number of candidates, 1 or %d", maxCount))
 	showVersion := pflag.BoolP("version", "V", false, "print version and exit")
 	showHelp := pflag.BoolP("help", "h", false, "print help and exit")
 	if err := pflag.CommandLine.Parse(os.Args[1:]); err != nil {
@@ -209,20 +209,21 @@ func validateFlags(opts options, countSet, pushSet, noPushSet bool) error {
 	if opts.count < 1 || opts.count > maxCount {
 		return fmt.Errorf("-n must be 1 or %d, got %d", maxCount, opts.count)
 	}
-	if opts.yes && countSet && opts.count > 1 {
+	if opts.yes && !opts.dryRun && countSet && opts.count > 1 {
 		return fmt.Errorf("-y commits a single subject; remove -n or use -n 1")
 	}
 	return nil
 }
 
 // resolveSettings applies flag, then config file, then default precedence.
-// -y always commits a single subject, including when count comes from the file.
+// -y always commits a single subject, including when count comes from the file;
+// with --dry-run it has no effect.
 func resolveSettings(cfg config, opts options, countSet, pushSet, noPushSet bool) (count int, push bool) {
 	count = cfg.Count
 	if countSet {
 		count = opts.count
 	}
-	if opts.yes {
+	if opts.yes && !opts.dryRun {
 		count = 1
 	}
 	switch {
