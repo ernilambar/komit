@@ -18,7 +18,7 @@ import (
 const (
 	requestTimeout = 60 * time.Second
 	maxErrorBody   = 200
-	// maxResponseTokens bounds the reply. Five 72-character subjects need far
+	// maxResponseTokens bounds the reply. Two 72-character subjects need far
 	// less, but reasoning models count hidden thinking tokens against it.
 	maxResponseTokens = 4096
 )
@@ -61,6 +61,14 @@ type chatResponse struct {
 }
 
 func systemPrompt(n int) string {
+	output := "Return one subject, nothing else."
+	if n > 1 {
+		output = `Return exactly 2 subjects, one per line, nothing else:
+the first names the component and the behavior that changed,
+e.g. "Cache model list in status command";
+the second is a shorter, broader version of the first,
+e.g. "Speed up status command".`
+	}
 	return fmt.Sprintf(`You write Git commit subjects for a staged diff.
 
 Rules:
@@ -71,12 +79,11 @@ Rules:
 - Describe the intent of the main change, not a list of edits.
 - Name the specific component, file or behavior that changed.
 - Avoid vague verbs and objects such as "Update code" or "Change files".
-- Every subject must describe the whole diff, never just one part of it.
+- Describe the whole diff, never just one part of it.
 - If the parts are one change (e.g. X replaced by Y), say so: "Replace X with Y".
 - If the parts are unrelated, join them if they fit; otherwise name the dominant one.
-- Vary wording or emphasis between subjects, not which part they describe.
 
-Return up to %d subjects, one per line, nothing else.`, maxSubjectLen, n)
+%s`, maxSubjectLen, output)
 }
 
 // regenerateTemperature adds variety when the user rejects the first list;

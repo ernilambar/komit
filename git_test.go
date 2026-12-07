@@ -182,6 +182,42 @@ func TestStagedDiffFromSubdirectory(t *testing.T) {
 	}
 }
 
+func TestStagedShortstat(t *testing.T) {
+	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
+	dir := t.TempDir()
+	run := func(args ...string) {
+		t.Helper()
+		cmd := exec.Command("git", args...)
+		cmd.Dir = dir
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+	}
+	run("init", "-q")
+	t.Chdir(dir)
+
+	if got, err := stagedShortstat(); err != nil || got != "" {
+		t.Fatalf("empty index: %q, %v; want empty, nil", got, err)
+	}
+
+	for name, content := range map[string]string{"a.txt": "a\n", "b.txt": "b\n"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	run("add", ".")
+
+	got, err := stagedShortstat()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"2 files changed", "2 insertions(+)"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("stagedShortstat = %q, missing %q", got, want)
+		}
+	}
+}
+
 func TestPush(t *testing.T) {
 	setup := func(t *testing.T) (run func(args ...string) string) {
 		// A global push.default or signing setting would change what push does.

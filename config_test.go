@@ -134,6 +134,44 @@ func TestLoadConfig(t *testing.T) {
 	}
 }
 
+func TestLoadConfigCountAndPush(t *testing.T) {
+	tests := []struct {
+		name      string
+		content   string
+		wantCount int
+		wantPush  bool
+		wantErr   string
+	}{
+		{"defaults", "", 1, true, ""},
+		{"file values", "count = 2\npush = false\n", 2, false, ""},
+		{"absent push keeps default", "count = 2\n", 2, true, ""},
+		{"push true", "push = true\n", 1, true, ""},
+		{"count zero", "count = 0\n", 0, false, "count must be 1 or 2, got 0"},
+		{"count negative", "count = -1\n", 0, false, "count must be 1 or 2, got -1"},
+		{"count too high", "count = 3\n", 0, false, "count must be 1 or 2, got 3"},
+		{"count wrong type", "count = \"2\"\n", 0, false, "incompatible types"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			path := isolateConfig(t)
+			writeConfig(t, path, tt.content)
+			cfg, err := loadConfig()
+			if tt.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
+					t.Fatalf("err = %v, want containing %q", err, tt.wantErr)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if cfg.Count != tt.wantCount || cfg.Push != tt.wantPush {
+				t.Errorf("Count, Push = %d, %v; want %d, %v", cfg.Count, cfg.Push, tt.wantCount, tt.wantPush)
+			}
+		})
+	}
+}
+
 func TestConfigPath(t *testing.T) {
 	isolateConfig(t)
 	home := t.TempDir()
