@@ -1,13 +1,11 @@
 # Changelog
 
-## X.X.X - YYYY-MM-DD
-- Added: komit status shows count and push
-- Fixed: -n 2 and -y can be combined with --dry-run
-
 ## 0.1.9 - 2026-12-07
 - Added: count and push config keys
+- Added: komit status shows count and push
 - Changed: -n defaults to 1 and accepts only 1 or 2
 - Changed: With two subjects, the second is a shorter, broader version of the first
+- Fixed: -n 2 and -y can be combined with --dry-run
 
 ## 0.1.8 - 2026-11-30
 - Changed: Config file is now config.toml
