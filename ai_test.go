@@ -9,16 +9,28 @@ import (
 	"testing"
 )
 
-// TestSystemPromptWholeDiff guards the rules that stop the model from returning
-// one subject per part of the diff.
-func TestSystemPromptWholeDiff(t *testing.T) {
-	prompt := systemPrompt(2)
-	for _, want := range []string{
-		"Every subject must describe the whole diff",
-		"Return up to 2 subjects",
-	} {
-		if !strings.Contains(prompt, want) {
-			t.Errorf("systemPrompt(2) is missing %q", want)
+// TestSystemPrompt guards the whole-diff rule, which stops the model from
+// returning one subject per part of the diff, and the per-count output roles.
+func TestSystemPrompt(t *testing.T) {
+	tests := []struct {
+		n       int
+		want    []string
+		notWant []string
+	}{
+		{1, []string{"Describe the whole diff", "Return one subject, nothing else."}, []string{"shorter, broader"}},
+		{2, []string{"Describe the whole diff", "Return exactly 2 subjects", "names the component and the behavior", "shorter, broader version of the first"}, []string{"Vary wording"}},
+	}
+	for _, tt := range tests {
+		prompt := systemPrompt(tt.n)
+		for _, want := range tt.want {
+			if !strings.Contains(prompt, want) {
+				t.Errorf("systemPrompt(%d) is missing %q", tt.n, want)
+			}
+		}
+		for _, notWant := range tt.notWant {
+			if strings.Contains(prompt, notWant) {
+				t.Errorf("systemPrompt(%d) contains %q", tt.n, notWant)
+			}
 		}
 	}
 }

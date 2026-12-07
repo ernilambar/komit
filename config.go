@@ -22,6 +22,16 @@ type fileConfig struct {
 	Model           string `toml:"model"`
 	APIKey          string `toml:"api_key"`
 	ReasoningEffort string `toml:"reasoning_effort"`
+	Count           *int   `toml:"count"`
+	Push            *bool  `toml:"push"`
+}
+
+// validate checks settings whose valid range is narrower than their type.
+func (fc fileConfig) validate() error {
+	if fc.Count != nil && (*fc.Count < 1 || *fc.Count > maxCount) {
+		return fmt.Errorf("count must be 1 or %d, got %d", maxCount, *fc.Count)
+	}
+	return nil
 }
 
 // decodeConfig parses the file strictly: unknown keys are an error and empty
@@ -55,6 +65,10 @@ type config struct {
 	// ReasoningEffort is sent as reasoning_effort when set, e.g. "none" to
 	// skip thinking on reasoning models.
 	ReasoningEffort string
+	// Count is the number of subject candidates.
+	Count int
+	// Push reports whether to push after committing.
+	Push bool
 
 	// Path is the config file consulted; empty when no path could be resolved.
 	Path string
@@ -80,6 +94,17 @@ func loadConfig() (config, error) {
 		FileFound:   found,
 		FileExposed: file.APIKey != "" && perm&0o077 != 0,
 		Sources:     map[string]string{},
+		Count:       1,
+		Push:        true,
+	}
+	if err := file.validate(); err != nil {
+		return config{}, fmt.Errorf("config file %s: %w", path, err)
+	}
+	if file.Count != nil {
+		cfg.Count = *file.Count
+	}
+	if file.Push != nil {
+		cfg.Push = *file.Push
 	}
 	cfg.BaseURL = strings.TrimRight(cfg.resolve("KOMIT_BASE_URL", file.BaseURL), "/")
 	cfg.Model = cfg.resolve("KOMIT_MODEL", file.Model)

@@ -15,9 +15,13 @@ import (
 // -ldflags "-X main.version=vX.Y.Z".
 var version = "dev"
 
+// maxCount is the most subject candidates -n and count accept.
+const maxCount = 2
+
 type options struct {
 	dryRun bool
 	noPush bool
+	push   bool
 	all    bool
 	model  string
 	yes    bool
@@ -43,10 +47,11 @@ func run() int {
 	var opts options
 	pflag.BoolVarP(&opts.dryRun, "dry-run", "d", false, "print subjects without committing")
 	pflag.BoolVar(&opts.noPush, "no-push", false, "commit without pushing")
+	pflag.BoolVar(&opts.push, "push", false, "push after committing (overrides push = false)")
 	pflag.BoolVarP(&opts.all, "all", "a", false, "stage all changes, including untracked files")
 	pflag.StringVar(&opts.model, "model", "", "model to use (overrides KOMIT_MODEL)")
 	pflag.BoolVarP(&opts.yes, "yes", "y", false, "commit the first suggestion without prompting")
-	pflag.IntVarP(&opts.count, "count", "n", 2, "number of subject candidates (1-5)")
+	pflag.IntVarP(&opts.count, "count", "n", 1, fmt.Sprintf("number of subject candidates (1-%d)", maxCount))
 	showVersion := pflag.BoolP("version", "V", false, "print version and exit")
 	showHelp := pflag.BoolP("help", "h", false, "print help and exit")
 	if err := pflag.CommandLine.Parse(os.Args[1:]); err != nil {
@@ -67,12 +72,9 @@ func run() int {
 		fmt.Fprintf(os.Stderr, "komit: unexpected argument %q\n", pflag.Arg(0))
 		return 1
 	}
-	if err := validateFlags(opts, pflag.CommandLine.Changed("count")); err != nil {
+	if err := validateFlags(opts, pflag.CommandLine.Changed("count"), pflag.CommandLine.Changed("push"), pflag.CommandLine.Changed("no-push")); err != nil {
 		fmt.Fprintln(os.Stderr, "komit:", err)
 		return 1
-	}
-	if opts.yes {
-		opts.count = 1
 	}
 	if !opts.dryRun && !opts.yes && !stdinIsTTY() {
 		fmt.Fprintln(os.Stderr, "komit: stdin is not a terminal; use -y or --dry-run")
@@ -84,6 +86,11 @@ func run() int {
 		fmt.Fprintln(os.Stderr, "komit:", err)
 		return 1
 	}
+	count, pushAfter := resolveSettings(cfg, opts,
+		pflag.CommandLine.Changed("count"),
+		pflag.CommandLine.Changed("push"),
+		pflag.CommandLine.Changed("no-push"),
+	)
 	if w := cfg.exposedWarning(); w != "" {
 		fmt.Fprintln(os.Stderr, "komit: warning:", w)
 	}
@@ -99,7 +106,7 @@ func run() int {
 		fmt.Fprintln(os.Stderr, "komit:", err)
 		return 1
 	}
-	if !opts.dryRun && !opts.noPush {
+	if !opts.dryRun && pushAfter {
 		if _, err := currentBranch(); err != nil {
 			fmt.Fprintln(os.Stderr, "komit:", err)
 			return 1
@@ -130,22 +137,48 @@ func run() int {
 	}
 
 	var subject string
-	if opts.dryRun || opts.yes {
-		subjects, err := suggestSubjects(cfg, input, opts.count, nil)
+	if opts.dryRun {
+		subjects, err := suggestSubjects(cfg, input, count, nil)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "komit:", err)
 			return 1
 		}
-		if opts.dryRun {
-			for i, subject := range subjects {
-				fmt.Printf("%d. %s\n", i+1, subject)
-			}
-			return 0
+		for i, subject := range subjects {
+			fmt.Printf("%d. %s\n", i+1, subject)
+		}
+		return 0
+	}
+
+	summary, err := stagedShortstat()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "komit:", err)
+		return 1
+	}
+	if opts.yes {
+		// stderr keeps the subject on stdout parseable for scripts.
+		if summary != "" {
+			fmt.Fprintln(os.Stderr, summary)
+		}
+		var subjects []string
+		if stdoutIsTTY() {
+			subjects, err = generateWithSpinner(cfg, input, count, nil)
+		} else {
+			subjects, err = suggestSubjects(cfg, input, count, nil)
+		}
+		if errors.Is(err, huh.ErrUserAborted) {
+			return 130
+		}
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "komit:", err)
+			return 1
 		}
 		subject = subjects[0]
 		fmt.Println(subject)
 	} else {
-		subject, err = chooseSubject(cfg, input, opts.count)
+		if summary != "" {
+			fmt.Println(summary)
+		}
+		subject, err = chooseSubject(cfg, input, count)
 		if errors.Is(err, huh.ErrUserAborted) {
 			return 130
 		}
@@ -159,7 +192,7 @@ func run() int {
 		fmt.Fprintln(os.Stderr, "komit:", err)
 		return 1
 	}
-	if opts.noPush {
+	if !pushAfter {
 		return 0
 	}
 	if err := push(); err != nil {
@@ -169,14 +202,38 @@ func run() int {
 	return 0
 }
 
-func validateFlags(opts options, countSet bool) error {
-	if opts.count < 1 || opts.count > 5 {
-		return fmt.Errorf("-n must be between 1 and 5, got %d", opts.count)
+func validateFlags(opts options, countSet, pushSet, noPushSet bool) error {
+	if pushSet && noPushSet {
+		return errors.New("--push and --no-push cannot be combined")
+	}
+	if opts.count < 1 || opts.count > maxCount {
+		return fmt.Errorf("-n must be 1 or %d, got %d", maxCount, opts.count)
 	}
 	if opts.yes && countSet && opts.count > 1 {
 		return fmt.Errorf("-y commits a single subject; remove -n or use -n 1")
 	}
 	return nil
+}
+
+// resolveSettings applies flag, then config file, then default precedence.
+// -y always commits a single subject, including when count comes from the file.
+func resolveSettings(cfg config, opts options, countSet, pushSet, noPushSet bool) (count int, push bool) {
+	count = cfg.Count
+	if countSet {
+		count = opts.count
+	}
+	if opts.yes {
+		count = 1
+	}
+	switch {
+	case pushSet:
+		push = opts.push
+	case noPushSet:
+		push = !opts.noPush
+	default:
+		push = cfg.Push
+	}
+	return count, push
 }
 
 // usageText renders fs flag help without the "[=true|false]" suffix that pflag

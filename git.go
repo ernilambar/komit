@@ -134,6 +134,16 @@ func checkStaged() error {
 	return fmt.Errorf("git diff --cached --quiet: %s", msg)
 }
 
+// stagedShortstat returns git's one-line summary of the staged diff, e.g.
+// "3 files changed, 10 insertions(+), 2 deletions(-)".
+func stagedShortstat() (string, error) {
+	out, err := gitOutput("diff", "--cached", "--shortstat")
+	if err != nil {
+		return "", fmt.Errorf("git diff --cached --shortstat: %w", err)
+	}
+	return strings.TrimSpace(out), nil
+}
+
 // stagedFiles lists staged paths with their A/M/D/R status, which tells the
 // model directly whether a file was added, changed, removed or renamed.
 func stagedFiles() (string, error) {

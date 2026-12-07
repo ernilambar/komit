@@ -8,21 +8,176 @@ Requires macOS 15 (Sequoia) or later on Apple Silicon, [git](https://git-scm.com
 
 ## Install
 
+### Homebrew (recommended)
+
 ```sh
 brew install ernilambar/tap/komit
 ```
 
-Prebuilt binaries and installing from source: [docs/install.md](docs/install.md).
+The formula lives in [ernilambar/homebrew-tap](https://github.com/ernilambar/homebrew-tap). No separate `brew tap` is needed: the fully qualified name taps it on first use.
+
+Upgrade:
+
+```sh
+brew upgrade komit
+```
+
+Uninstall:
+
+```sh
+brew uninstall komit
+brew untap ernilambar/tap   # optional
+```
+
+### Prebuilt binary
+
+Each release on the [releases page](https://github.com/ernilambar/komit/releases) ships a `komit-darwin-arm64.tar.gz` archive. Download the latest, extract, and move `komit` onto your `PATH`:
+
+```sh
+curl -LO https://github.com/ernilambar/komit/releases/latest/download/komit-darwin-arm64.tar.gz
+tar -xzf komit-darwin-arm64.tar.gz
+sudo mv komit /usr/local/bin/
+```
+
+For a specific release, download `komit-v<version>-darwin-arm64.tar.gz` from that release instead.
+
+### From source
+
+Requires Go 1.27.3 or later:
+
+```sh
+go install github.com/ernilambar/komit@latest
+```
+
+`go install` drops the binary in `$(go env GOPATH)/bin`, which must be on your `PATH`.
+
+### Verify
+
+```sh
+komit --version
+```
+
+## Configuration
+
+komit reads settings from `~/.config/komit/config.toml` (or `$XDG_CONFIG_HOME/komit/config.toml`). The file is read on every run, so edits apply in every open terminal without re-sourcing your shell.
+
+Run `komit status` to see the path komit reads, then edit the file in any editor. komit rejects syntax errors and unknown keys.
+
+A hosted provider, with everything in one file:
+
+```toml
+base_url = "https://api.openai.com/v1"
+model = "gpt-5-mini"
+api_key = "sk-..."
+```
+
+```sh
+chmod 600 ~/.config/komit/config.toml
+```
+
+komit warns when the file contains `api_key` and is readable by other users.
+
+A local server such as Ollama needs no key:
+
+```toml
+base_url = "http://127.0.0.1:11434/v1"
+model = "gemma3:4b"
+```
+
+| File key | Env override | Required | Description |
+|---|---|---|---|
+| `base_url` | `KOMIT_BASE_URL` | Yes | OpenAI-compatible API base URL, e.g. `http://127.0.0.1:11434/v1` |
+| `model` | `KOMIT_MODEL` | Yes, unless `--model` is passed | Model name |
+| `api_key` | `KOMIT_API_KEY` | No | Sent as `Authorization: Bearer` when set |
+| `reasoning_effort` | `KOMIT_REASONING_EFFORT` | No | Sent as `reasoning_effort` when set; use `none` to make reasoning models faster and cheaper |
+| `count` | — | No | Number of candidates, 1 or 2 (default 1) |
+| `push` | — | No | Push after committing (default `true`) |
+
+Precedence, first non-empty value wins: `--model` flag, then environment variable, then config file.
+
+For `count` and `push`, flags override the file, which overrides the default (`count` 1, `push` true). These two keys have no environment variable: use `-n`/`--count` and `--push`/`--no-push`.
+
+- Set `KOMIT_CONFIG` to use a different file path. A missing file at that path is an error.
+- Unknown keys are rejected, so a typo such as `baseUrl` fails instead of being ignored.
+- Prefer the key out of the file? Leave `api_key` out and export `KOMIT_API_KEY` instead.
+- An exported `KOMIT_*` variable overrides the file. When moving to the file, remove old `export KOMIT_*` lines from your shell profile; `komit status` shows where each value came from.
+
+komit exits with an error if a required setting is missing.
 
 ## Usage
 
 ```sh
-komit
+komit [flags]
+komit status
 ```
 
-Stage your changes, then run `komit`. It sends the staged diff to the model, shows the candidates, commits the one you pick, and pushes the branch. The interactive menu needs a terminal; in scripts or with piped stdin, use `-y` or `--dry-run`.
+Stage changes, then run `komit`. It sends the staged diff to the model, shows the candidates, commits the one you pick, and pushes the branch (`git push -u origin HEAD` if it has no upstream).
 
-Configuration, flags, examples, status checks, exit codes, and what gets sent: [docs/usage.md](docs/usage.md).
+Before the menu, komit prints a one-line summary of the staged changes (files changed, insertions, deletions). With `-y` the summary goes to stderr and the subject to stdout, so command substitution keeps only the subject. `--dry-run` prints no summary, keeping its output parseable.
+
+The menu offers the generated subjects, `↻ Regenerate`, and `✎ Write my own` (submit empty to go back). Press `e` to edit the highlighted subject, or `r` to regenerate. `Esc` or `Ctrl+C` cancels without committing.
+
+### Flags
+
+| Flag | Description |
+|---|---|
+| `-a`, `--all` | Stage all changes first, including untracked files (`git add -A`) |
+| `-y`, `--yes` | Commit the first suggestion without prompting |
+| `-n`, `--count <n>` | Number of candidates, 1 or 2 (default 1, or `count`). With 2, the first is specific and the second shorter and broader. Cannot be combined with `-y` unless `-n 1` |
+| `-d`, `--dry-run` | Print the candidates and exit without committing. With `-a`, previews all changes without staging them |
+| `--push` | Push after committing, overriding `push = false` |
+| `--no-push` | Commit without pushing, overriding `push = true` |
+| `--model <name>` | Override `KOMIT_MODEL` and `model` |
+| `-V`, `--version` | Print version and exit |
+| `-h`, `--help` | Print help and exit |
+
+Short flags can be combined, e.g. `-ay`.
+
+### Examples
+
+```sh
+komit                  # generate a subject, commit, push
+komit -a -n 2          # stage all changes, pick from 2 candidates
+komit -ay              # stage, commit the first suggestion, push
+komit --dry-run        # preview candidates only
+```
+
+The interactive menu needs a terminal. In scripts or with piped stdin, use `-y` or `--dry-run`.
+
+### Status
+
+`komit status` prints the configuration and checks the server:
+
+```
+$ komit status
+Config     /Users/you/.config/komit/config.toml (found)
+Base URL   http://127.0.0.1:11434/v1 (file)
+Model      gemma3:4b (env)
+API key    not set
+Reasoning  not set
+
+✓ Server reachable        42ms
+✓ Model available
+✓ Generation works        810ms
+```
+
+Server and model problems are warnings; missing required config or a failed generation check exits 1.
+
+## Exit codes
+
+| Code | Meaning |
+|---|---|
+| `0` | Success |
+| `1` | Error: unsupported platform, invalid flags, missing config, nothing staged, server unreachable, commit or push failed |
+| `130` | Cancelled in the interactive prompt or during generation |
+
+If the push fails, the commit is kept.
+
+## What gets sent
+
+- `git diff --cached --name-status`, capped at 50 files with a count of the rest.
+- The staged diff with one line of context, capped at 4 KB and split evenly across files, so every file keeps its header and a share of its hunks. Changes to `*.lock`, `package-lock.json`, `go.sum`, `*.min.*`, `*.map` and `*.svg` files, and to `dist/`, `vendor/` and `__snapshots__/` directories, are left out.
+- On regenerate, the subjects already rejected, with sampling loosened so the new list differs.
 
 ## License
 

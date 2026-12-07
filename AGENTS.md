@@ -23,7 +23,9 @@ export KOMIT_REASONING_EFFORT=   # optional; sent as reasoning_effort, e.g. none
 ```
 
 Settings can also live in `~/.config/komit/config.toml` (keys `base_url`, `model`,
-`api_key`, `reasoning_effort`; path override `KOMIT_CONFIG`). Env vars override the file.
+`api_key`, `reasoning_effort`, `count`, `push`; path override `KOMIT_CONFIG`). Env vars
+override the file. `count` and `push` have no env vars; `-n` and `--push`/`--no-push`
+override them.
 `scripts/dev.sh` also loads `KOMIT_*` variables from a gitignored `.env` file. No build
 step is required before running; use `scripts/dev.sh build` for a versioned binary.
 
@@ -59,19 +61,20 @@ static analysis.
 - **Target macOS 15+ on Apple Silicon.** Keep the guard at the top of `run()`, and keep
   `GOARCH=arm64` with `-macos 15.0` in release builds.
 - **Exit codes are a contract.** Return `int` from `run()` and use exit codes `0` success,
-  `1` error, `130` cancelled (see `docs/usage.md`). Never call `os.Exit` outside `main`. A failed
+  `1` error, `130` cancelled (see `README.md`). Never call `os.Exit` outside `main`. A failed
   push must keep the commit.
 - **Changelog.** `CHANGELOG.md` is maintained with
   [`@nilambar/flatlog`](https://github.com/ernilambar/flatlog). Record user-facing changes
   with `npx @nilambar/flatlog bullet "Added: ..."` (allowed prefixes: `Added:`, `Changed:`,
   `Fixed:`), promote the unreleased block with `npx @nilambar/flatlog release <version>`
-  before tagging, and run `npx @nilambar/flatlog validate <version>` to verify the result.
+  before tagging. `npx @nilambar/flatlog validate` checks structure at any time, including
+  with an unreleased block.
 
 ## Releases
 
 1. Add pending entries, then promote them: `npx @nilambar/flatlog release <version>`.
-2. Validate the changelog: `npx @nilambar/flatlog validate <version>`. Validation fails
-   while an unreleased (`X.X.X`) block exists, so run it only after promoting the release.
+2. Validate the changelog: `npx @nilambar/flatlog validate <version>`. This also requires
+   the topmost version to match `<version>`, so run it only after promoting the release.
 
 ## Quality gate
 

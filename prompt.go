@@ -18,7 +18,15 @@ const (
 )
 
 func stdinIsTTY() bool {
-	info, err := os.Stdin.Stat()
+	return isTTY(os.Stdin)
+}
+
+func stdoutIsTTY() bool {
+	return isTTY(os.Stdout)
+}
+
+func isTTY(f *os.File) bool {
+	info, err := f.Stat()
 	return err == nil && info.Mode()&os.ModeCharDevice != 0
 }
 
