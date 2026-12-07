@@ -46,12 +46,12 @@ func run() int {
 	pflag.CommandLine.Init(os.Args[0], pflag.ContinueOnError)
 	var opts options
 	pflag.BoolVarP(&opts.dryRun, "dry-run", "d", false, "print subjects without committing")
-	pflag.BoolVar(&opts.noPush, "no-push", false, "commit without pushing")
+	pflag.BoolVar(&opts.noPush, "no-push", false, "commit without pushing (overrides push = true)")
 	pflag.BoolVar(&opts.push, "push", false, "push after committing (overrides push = false)")
 	pflag.BoolVarP(&opts.all, "all", "a", false, "stage all changes, including untracked files")
 	pflag.StringVar(&opts.model, "model", "", "model to use (overrides KOMIT_MODEL)")
 	pflag.BoolVarP(&opts.yes, "yes", "y", false, "commit the first suggestion without prompting")
-	pflag.IntVarP(&opts.count, "count", "n", 1, fmt.Sprintf("number of subject candidates (1-%d)", maxCount))
+	pflag.IntVarP(&opts.count, "count", "n", 1, fmt.Sprintf("number of subjects, 1 or %d", maxCount))
 	showVersion := pflag.BoolP("version", "V", false, "print version and exit")
 	showHelp := pflag.BoolP("help", "h", false, "print help and exit")
 	if err := pflag.CommandLine.Parse(os.Args[1:]); err != nil {
@@ -60,7 +60,7 @@ func run() int {
 	}
 
 	if *showHelp {
-		fmt.Printf("Usage of %s:\n%s", os.Args[0], usageText(pflag.CommandLine))
+		fmt.Printf(helpText, usageText(pflag.CommandLine))
 		return 0
 	}
 	if *showVersion {
@@ -235,6 +235,18 @@ func resolveSettings(cfg config, opts options, countSet, pushSet, noPushSet bool
 	}
 	return count, push
 }
+
+// helpText wraps the flag list, filled in for %s.
+const helpText = `A CLI that writes your commit subject with an AI model, then commits and pushes.
+
+Usage:
+  komit [flags]
+  komit status
+
+Flags:
+%s
+komit pushes after every commit by default; use --no-push to commit only.
+`
 
 // usageText renders fs flag help without the "[=true|false]" suffix that pflag
 // appends to boolean flags; a bare flag already means true.

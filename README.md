@@ -1,6 +1,8 @@
 # komit
 
-Generate a commit subject from your staged changes with an OpenAI-compatible model, pick one, then commit and push.
+A CLI that writes your commit subject with an AI model, then commits and pushes.
+
+**komit pushes to the remote after every commit by default. Pass `--no-push` or set `push = false` in the config file to commit only.**
 
 Subjects follow one style: plain imperative mood, single line, at most 72 characters, no trailing period, no Conventional Commit prefix, no body.
 
