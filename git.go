@@ -298,7 +298,8 @@ func allocateDiff(n int, bodies []string, budget int) []int {
 }
 
 // cutLines returns the longest prefix of s ending on a line boundary that is at
-// most limit bytes long.
+// most limit bytes long. A single line too long for the limit keeps a rune-safe
+// prefix instead of nothing.
 func cutLines(s string, limit int) string {
 	if limit >= len(s) {
 		return s
@@ -309,7 +310,7 @@ func cutLines(s string, limit int) string {
 	if i := strings.LastIndexByte(s[:limit], '\n'); i >= 0 {
 		return s[:i+1]
 	}
-	return ""
+	return truncateUTF8(s, limit)
 }
 
 // buildModelInput assembles the staged file list and the filtered, size-capped

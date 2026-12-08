@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"unicode/utf8"
 )
 
 // fakeDiff builds git diff output with files sections, each carrying lines
@@ -128,6 +129,34 @@ func TestCapFiles(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			if got := capFiles(tt.in); got != tt.want {
 				t.Fatalf("capFiles() = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestCutLines(t *testing.T) {
+	tests := []struct {
+		name  string
+		in    string
+		limit int
+		want  string
+	}{
+		{"under limit", "abc\n", 10, "abc\n"},
+		{"line boundary", "abc\ndef\n", 6, "abc\n"},
+		{"zero limit", "abc\n", 0, ""},
+		{"single long line", strings.Repeat("é", 10), 5, strings.Repeat("é", 2)},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := cutLines(tt.in, tt.limit)
+			if got != tt.want {
+				t.Fatalf("cutLines(%q, %d) = %q, want %q", tt.in, tt.limit, got, tt.want)
+			}
+			if !utf8.ValidString(got) {
+				t.Fatalf("cutLines(%q, %d) split a character", tt.in, tt.limit)
+			}
+			if len(got) > tt.limit {
+				t.Fatalf("cutLines(%q, %d) returned %d bytes", tt.in, tt.limit, len(got))
 			}
 		})
 	}
