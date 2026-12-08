@@ -10,6 +10,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/huh/v2"
 	"charm.land/huh/v2/spinner"
+	"github.com/charmbracelet/x/term"
 )
 
 const (
@@ -26,8 +27,7 @@ func stdoutIsTTY() bool {
 }
 
 func isTTY(f *os.File) bool {
-	info, err := f.Stat()
-	return err == nil && info.Mode()&os.ModeCharDevice != 0
+	return term.IsTerminal(f.Fd())
 }
 
 // chooseSubject runs the interactive selection loop and returns the subject to
