@@ -12,7 +12,7 @@ import (
 )
 
 const (
-	maxDiffBytes        = 4 * 1024
+	maxDiffBytes        = 8 * 1024
 	diffTruncatedMarker = "\n[diff truncated]\n"
 	// fileTruncatedMarker follows a file section whose hunks were cut short.
 	fileTruncatedMarker = "\n[file diff truncated]\n"
