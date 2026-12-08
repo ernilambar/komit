@@ -14,20 +14,20 @@ func TestIsTTYRejectsNonTerminals(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer devNull.Close()
+	defer func() { _ = devNull.Close() }()
 
 	file, err := os.CreateTemp(t.TempDir(), "not-a-tty")
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 
 	pipe, pipeW, err := os.Pipe()
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer pipe.Close()
-	defer pipeW.Close()
+	defer func() { _ = pipe.Close() }()
+	defer func() { _ = pipeW.Close() }()
 
 	tests := []struct {
 		name string
