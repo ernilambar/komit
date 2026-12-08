@@ -12,7 +12,7 @@ import (
 )
 
 const (
-	maxDiffBytes        = 4 * 1024
+	maxDiffBytes        = 8 * 1024
 	diffTruncatedMarker = "\n[diff truncated]\n"
 	// fileTruncatedMarker follows a file section whose hunks were cut short.
 	fileTruncatedMarker = "\n[file diff truncated]\n"
@@ -298,7 +298,8 @@ func allocateDiff(n int, bodies []string, budget int) []int {
 }
 
 // cutLines returns the longest prefix of s ending on a line boundary that is at
-// most limit bytes long.
+// most limit bytes long. A single line too long for the limit keeps a rune-safe
+// prefix instead of nothing.
 func cutLines(s string, limit int) string {
 	if limit >= len(s) {
 		return s
@@ -309,19 +310,19 @@ func cutLines(s string, limit int) string {
 	if i := strings.LastIndexByte(s[:limit], '\n'); i >= 0 {
 		return s[:i+1]
 	}
-	return ""
+	return truncateUTF8(s, limit)
 }
 
 // buildModelInput assembles the staged file list and the filtered, size-capped
-// diff sent to the model.
-func buildModelInput() (string, error) {
+// diff sent to the model. It also returns the file list for display.
+func buildModelInput() (string, string, error) {
 	files, err := stagedFiles()
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	diff, err := stagedDiff()
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 
 	var b strings.Builder
@@ -332,7 +333,7 @@ func buildModelInput() (string, error) {
 	}
 	b.WriteString("\nStaged diff:\n")
 	b.WriteString(diff)
-	return b.String(), nil
+	return b.String(), files, nil
 }
 
 // gitStream runs a git command with its output streamed to the terminal.

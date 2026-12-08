@@ -115,7 +115,7 @@ komit status
 
 Stage changes, then run `komit`. It sends the staged diff to the model, shows the candidates, commits the one you pick, and pushes the branch (`git push -u origin HEAD` if it has no upstream).
 
-Before the menu, komit prints a one-line summary of the staged changes (files changed, insertions, deletions). With `-y` the summary goes to stderr and the subject to stdout, so command substitution keeps only the subject. `--dry-run` prints no summary, keeping its output parseable.
+Before the menu, komit prints a one-line summary of the staged changes (files changed, insertions, deletions). With `-a` it prints the staged file list instead, so you can see exactly what was staged. With `-y` the summary goes to stderr and the subject to stdout, so command substitution keeps only the subject. `--dry-run` prints no summary, keeping its output parseable.
 
 The menu offers the generated subjects, `↻ Regenerate`, and `✎ Write my own` (submit empty to go back). Press `e` to edit the highlighted subject, or `r` to regenerate. `Esc` or `Ctrl+C` cancels without committing.
 
@@ -180,8 +180,10 @@ If the push fails, the commit is kept.
 ## What gets sent
 
 - `git diff --cached --name-status`, capped at 50 files with a count of the rest.
-- The staged diff with one line of context, capped at 4 KB and split evenly across files, so every file keeps its header and a share of its hunks. Changes to `*.lock`, `package-lock.json`, `go.sum`, `*.min.*`, `*.map` and `*.svg` files, and to `dist/`, `vendor/` and `__snapshots__/` directories, are left out.
+- The staged diff with one line of context, capped at 8 KB and split evenly across files, so every file keeps its header and a share of its hunks. Changes to `*.lock`, `package-lock.json`, `go.sum`, `*.min.*`, `*.map` and `*.svg` files, and to `dist/`, `vendor/` and `__snapshots__/` directories, are left out.
 - On regenerate, the subjects already rejected, with sampling loosened so the new list differs.
+
+8 KB is roughly 2.3k tokens. An Ollama context window below 4096 tokens (older or customized setups) can overflow and drop the start of the prompt; set `OLLAMA_CONTEXT_LENGTH=4096` and restart the server to raise it.
 
 ## License
 
