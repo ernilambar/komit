@@ -62,6 +62,45 @@ func TestSuggestSubjectsEmptyReply(t *testing.T) {
 	}
 }
 
+func TestSuggestSubjectsRejectsTruncatedReply(t *testing.T) {
+	tests := []struct {
+		name    string
+		content string
+	}{
+		{"partial final line", "Add parser\nCache the"},
+		{"complete lines", "Add parser\nCache model list"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				body, err := json.Marshal(map[string]any{
+					"choices": []any{map[string]any{
+						"message":       map[string]any{"role": "assistant", "content": tt.content},
+						"finish_reason": "length",
+					}},
+				})
+				if err != nil {
+					t.Error(err)
+					return
+				}
+				_, _ = w.Write(body)
+			}))
+			defer srv.Close()
+
+			subjects, err := suggestSubjects(config{BaseURL: srv.URL, Model: "m"}, "diff", 2, nil)
+			if err != errTokenLimit {
+				t.Fatalf("err = %v, want %v", err, errTokenLimit)
+			}
+			if !errors.Is(err, errNoSubjects) {
+				t.Fatalf("err = %v, want it to wrap errNoSubjects", err)
+			}
+			if subjects != nil {
+				t.Fatalf("subjects = %q, want nil", subjects)
+			}
+		})
+	}
+}
+
 func TestChatCompletionDropsRejectedParams(t *testing.T) {
 	var bodies []map[string]any
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

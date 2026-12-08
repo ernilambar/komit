@@ -221,18 +221,20 @@ var errNoSubjects = errors.New("model returned no valid subjects")
 var errTokenLimit = fmt.Errorf("%w: reply hit the token limit; set KOMIT_REASONING_EFFORT=none or reasoning_effort in the config file", errNoSubjects)
 
 // suggestSubjects generates and cleans up to n subjects, avoiding rejected
-// ones. A reply with no valid subject is reported as errNoSubjects;
-// regenerating is left to the user rather than costing a second hidden request.
+// ones. A reply cut off by the token limit is rejected as errTokenLimit even
+// when some subjects parsed, since a partial final line can pass as one. A
+// reply with no valid subject is reported as errNoSubjects; regenerating is
+// left to the user rather than costing a second hidden request.
 func suggestSubjects(cfg config, input string, n int, rejected []string) ([]string, error) {
 	raw, finishReason, err := generateSubjects(cfg, input, n, rejected)
 	if err != nil {
 		return nil, err
 	}
+	if finishReason == "length" {
+		return nil, errTokenLimit
+	}
 	subjects := cleanSubjects(raw)
 	if len(subjects) == 0 {
-		if finishReason == "length" {
-			return nil, errTokenLimit
-		}
 		return nil, errNoSubjects
 	}
 	if len(subjects) > n {
