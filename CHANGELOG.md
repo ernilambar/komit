@@ -1,12 +1,10 @@
 # Changelog
 
-## X.X.X - YYYY-MM-DD
+## 0.1.10 - 2026-12-08
 - Changed: Offer manual entry when subject generation fails
-- Changed: List staged files when -a stages all changes
 - Changed: Send up to 8 KB of staged diff to the model
 - Fixed: Reject stdin from /dev/null as non-interactive
 - Fixed: Never use a subject from a reply cut off by the token limit
-- Fixed: Keep part of long single-line diffs in the model input
 
 ## 0.1.9 - 2026-12-07
 - Added: count and push config keys
