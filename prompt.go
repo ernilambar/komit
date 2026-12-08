@@ -30,11 +30,17 @@ func isTTY(f *os.File) bool {
 	return term.IsTerminal(f.Fd())
 }
 
+// fallbackToWriteOwn reports whether a failed generation should offer manual
+// entry instead of ending the run. Cancellation still ends the run.
+func fallbackToWriteOwn(err error) bool {
+	return err != nil && !errors.Is(err, huh.ErrUserAborted)
+}
+
 // chooseSubject runs the interactive selection loop and returns the subject to
 // commit. It returns huh.ErrUserAborted when the user cancels.
 func chooseSubject(cfg config, input string, n int) (string, error) {
 	subjects, err := generateWithSpinner(cfg, input, n, nil)
-	writeOwn := errors.Is(err, errNoSubjects)
+	writeOwn := fallbackToWriteOwn(err)
 	if err != nil && !writeOwn {
 		return "", err
 	}
