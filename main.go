@@ -130,7 +130,7 @@ func run() int {
 		return 1
 	}
 
-	input, err := buildModelInput()
+	input, files, err := buildModelInput()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "komit:", err)
 		return 1
@@ -175,7 +175,13 @@ func run() int {
 		subject = subjects[0]
 		fmt.Println(subject)
 	} else {
-		if summary != "" {
+		// With -a the list of what was staged matters more than the totals.
+		if opts.all && files != "" {
+			fmt.Print(files)
+			if !strings.HasSuffix(files, "\n") {
+				fmt.Println()
+			}
+		} else if summary != "" {
 			fmt.Println(summary)
 		}
 		subject, err = chooseSubject(cfg, input, count)

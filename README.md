@@ -115,7 +115,7 @@ komit status
 
 Stage changes, then run `komit`. It sends the staged diff to the model, shows the candidates, commits the one you pick, and pushes the branch (`git push -u origin HEAD` if it has no upstream).
 
-Before the menu, komit prints a one-line summary of the staged changes (files changed, insertions, deletions). With `-y` the summary goes to stderr and the subject to stdout, so command substitution keeps only the subject. `--dry-run` prints no summary, keeping its output parseable.
+Before the menu, komit prints a one-line summary of the staged changes (files changed, insertions, deletions). With `-a` it prints the staged file list instead, so you can see exactly what was staged. With `-y` the summary goes to stderr and the subject to stdout, so command substitution keeps only the subject. `--dry-run` prints no summary, keeping its output parseable.
 
 The menu offers the generated subjects, `↻ Regenerate`, and `✎ Write my own` (submit empty to go back). Press `e` to edit the highlighted subject, or `r` to regenerate. `Esc` or `Ctrl+C` cancels without committing.
 
