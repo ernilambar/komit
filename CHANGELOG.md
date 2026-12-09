@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.1.11 - 2026-12-09
+- Fixed: komit status rejects unexpected arguments
+
 ## 0.1.10 - 2026-12-08
 - Changed: Offer manual entry when subject generation fails
 - Changed: Send up to 8 KB of staged diff to the model
