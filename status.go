@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"os"
 	"strconv"
 	"time"
 )
@@ -14,6 +15,11 @@ const modelsTimeout = 5 * time.Second
 // runStatus prints the configuration and checks the server, model and
 // generation. It exits 0 only when generation works.
 func runStatus(args []string) int {
+	if len(args) > 0 {
+		fmt.Fprintf(os.Stderr, "komit: unexpected argument %q\n", args[0])
+		return 1
+	}
+
 	cfg, err := loadConfig()
 	if err != nil {
 		printCheck("✗", "Config unreadable", err.Error())

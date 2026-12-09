@@ -1,9 +1,27 @@
 package main
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"path/filepath"
 	"testing"
 )
+
+func TestRunStatusRejectsArgs(t *testing.T) {
+	isolateConfig(t)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		t.Errorf("unexpected request to %s", r.URL.Path)
+	}))
+	defer srv.Close()
+	t.Setenv("KOMIT_BASE_URL", srv.URL)
+	t.Setenv("KOMIT_MODEL", "m")
+
+	for _, args := range [][]string{{"--help"}, {"--bogus"}, {"extra"}} {
+		if got := runStatus(args); got != 1 {
+			t.Errorf("runStatus(%q) = %d, want 1", args, got)
+		}
+	}
+}
 
 func TestDescribeFile(t *testing.T) {
 	path := filepath.Join("/p", configFileName)
