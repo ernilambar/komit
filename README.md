@@ -2,6 +2,11 @@
 
 A CLI that writes your commit subject with an AI model, then commits and pushes.
 
+[![Latest release](https://img.shields.io/github/v/release/ernilambar/komit?style=flat&logo=github&label=release&color=007ec6)](https://github.com/ernilambar/komit/releases/latest)
+[![CI](https://img.shields.io/github/actions/workflow/status/ernilambar/komit/lint.yml?branch=main&style=flat&logo=github&label=CI)](https://github.com/ernilambar/komit/actions/workflows/lint.yml)
+[![macOS 15 or later, Apple Silicon](https://img.shields.io/badge/macOS%2015%2B-Apple%20Silicon-007ec6?style=flat&logo=apple)](#install)
+[![License](https://img.shields.io/github/license/ernilambar/komit?style=flat&label=License&color=007ec6)](LICENSE)
+
 **komit pushes to the remote after every commit by default. Pass `--no-push` or set `push = false` in the config file to commit only.**
 
 Subjects follow one style: plain imperative mood, single line, at most 72 characters, no trailing period, no Conventional Commit prefix, no body.
