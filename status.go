@@ -59,15 +59,25 @@ func runStatus(args []string) int {
 	return 0
 }
 
-// checkModels reports server reachability and model availability. Failures
-// are warnings only.
+// checkModels reports server reachability and model availability. Providers
+// differ: some have no /models endpoint and some require an API key for it, so
+// every failure is a warning and the generation check, which uses the same
+// connection settings, decides whether komit works.
 func checkModels(cfg config) {
 	start := time.Now()
 	data, err := apiRequest(cfg, http.MethodGet, "/models", nil, modelsTimeout)
 	var statusErr *httpStatusError
 	switch {
 	case errors.As(err, &statusErr) && (statusErr.Code == http.StatusUnauthorized || statusErr.Code == http.StatusForbidden):
-		printCheck("⚠", "API key rejected", fmt.Sprintf("/models returned %d", statusErr.Code))
+		if cfg.APIKey == "" {
+			printCheck("⚠", "API key required", fmt.Sprintf("/models returned %d; set KOMIT_API_KEY or api_key", statusErr.Code))
+		} else {
+			printCheck("⚠", "API key rejected", fmt.Sprintf("/models returned %d", statusErr.Code))
+		}
+		return
+	case errors.As(err, &statusErr) && (statusErr.Code == http.StatusNotFound || statusErr.Code == http.StatusMethodNotAllowed):
+		printCheck("✓", "Server reachable", latency(start))
+		printCheck("⚠", "Model check skipped", fmt.Sprintf("/models not available (HTTP %d); relying on the generation check", statusErr.Code))
 		return
 	case err != nil:
 		printCheck("⚠", "Server check failed", err.Error())

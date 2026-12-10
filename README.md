@@ -165,7 +165,7 @@ Push       true
 ✓ Generation works        810ms
 ```
 
-Server and model problems are warnings; missing required config or a failed generation check exits 1.
+Server and model problems are warnings; missing required config or a failed generation check exits 1. Providers that have no `/models` endpoint, or that reject the API key for it, show a warning and fall back to the generation check.
 
 ## Exit codes
 

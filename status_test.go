@@ -1,9 +1,12 @@
 package main
 
 import (
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -21,6 +24,130 @@ func TestRunStatusRejectsArgs(t *testing.T) {
 			t.Errorf("runStatus(%q) = %d, want 1", args, got)
 		}
 	}
+}
+
+func TestRunStatusWithoutModelsEndpoint(t *testing.T) {
+	isolateConfig(t)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/models" {
+			http.NotFound(w, r)
+			return
+		}
+		_, _ = w.Write([]byte(`{"choices":[{"message":{"role":"assistant","content":"OK"},"finish_reason":"stop"}]}`))
+	}))
+	defer srv.Close()
+	t.Setenv("KOMIT_BASE_URL", srv.URL)
+	t.Setenv("KOMIT_MODEL", "m")
+
+	out := captureStdout(t, func() {
+		if got := runStatus(nil); got != 0 {
+			t.Errorf("runStatus() = %d, want 0", got)
+		}
+	})
+	for _, want := range []string{"Model check skipped", "Generation works"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("output %q does not contain %q", out, want)
+		}
+	}
+}
+
+func TestCheckModels(t *testing.T) {
+	tests := []struct {
+		name    string
+		code    int
+		body    string
+		apiKey  string
+		want    []string
+		notWant []string
+	}{
+		{
+			name:    "no models endpoint",
+			code:    http.StatusNotFound,
+			body:    `{"error":"not found"}`,
+			want:    []string{"Server reachable", "Model check skipped", "HTTP 404"},
+			notWant: []string{"Server check failed", "API key"},
+		},
+		{
+			name: "models method not allowed",
+			code: http.StatusMethodNotAllowed,
+			want: []string{"Model check skipped", "HTTP 405"},
+		},
+		{
+			name: "key required",
+			code: http.StatusUnauthorized,
+			want: []string{"API key required", "KOMIT_API_KEY", "401"},
+		},
+		{
+			name:    "key rejected",
+			code:    http.StatusForbidden,
+			apiKey:  "sk-test",
+			want:    []string{"API key rejected", "403"},
+			notWant: []string{"API key required"},
+		},
+		{
+			name: "model available",
+			code: http.StatusOK,
+			body: `{"data":[{"id":"m"}]}`,
+			want: []string{"Server reachable", "Model available"},
+		},
+		{
+			name: "model not listed",
+			code: http.StatusOK,
+			body: `{"data":[{"id":"other"}]}`,
+			want: []string{"Model not listed"},
+		},
+		{
+			name: "server error",
+			code: http.StatusInternalServerError,
+			want: []string{"Server check failed", "500"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if got, want := r.Header.Get("Authorization"), "Bearer "+tt.apiKey; tt.apiKey != "" && got != want {
+					t.Errorf("Authorization = %q, want %q", got, want)
+				}
+				w.WriteHeader(tt.code)
+				_, _ = w.Write([]byte(tt.body))
+			}))
+			defer srv.Close()
+
+			out := captureStdout(t, func() {
+				checkModels(config{BaseURL: srv.URL, Model: "m", APIKey: tt.apiKey})
+			})
+			for _, want := range tt.want {
+				if !strings.Contains(out, want) {
+					t.Errorf("output %q does not contain %q", out, want)
+				}
+			}
+			for _, notWant := range tt.notWant {
+				if strings.Contains(out, notWant) {
+					t.Errorf("output %q contains %q", out, notWant)
+				}
+			}
+		})
+	}
+}
+
+func captureStdout(t *testing.T, fn func()) string {
+	t.Helper()
+	old := os.Stdout
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	os.Stdout = w
+	defer func() { os.Stdout = old }()
+	fn()
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	out, err := io.ReadAll(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(out)
 }
 
 func TestDescribeFile(t *testing.T) {

@@ -1,5 +1,8 @@
 # Changelog
 
+## X.X.X - YYYY-MM-DD
+- Fixed: komit status with providers that have no /models endpoint or require a key for it
+
 ## 0.1.11 - 2026-12-09
 - Fixed: komit status rejects unexpected arguments
 
