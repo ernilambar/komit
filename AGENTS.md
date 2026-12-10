@@ -88,5 +88,5 @@ GOOS=darwin GOARCH=arm64 go build -trimpath -ldflags="-s -w -macos 15.0" -o /tmp
 /tmp/komit --version
 ```
 
-CI lints on Ubuntu (static analysis only) and runs tests and the build smoke test on
-macOS 15 (Apple Silicon). Run `scripts/dev.sh check` for the gofmt/vet/test subset locally.
+PR CI lints, tests and cross-builds on Ubuntu. Tests and the `--version` smoke test run on
+macOS 15 (Apple Silicon) only in the release workflow, before the build. Run `scripts/dev.sh check` for the gofmt/vet/test subset locally.

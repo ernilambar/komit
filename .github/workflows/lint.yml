@@ -53,10 +53,7 @@ jobs:
           version: v2.15.0
 
   test:
-    name: test (macOS 15, arm64)
-    runs-on: macos-15
-    env:
-      GOARCH: arm64
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
 
@@ -68,8 +65,19 @@ jobs:
       - name: Run tests
         run: go test -race -cover ./...
 
+      # The binary cannot run here (run() refuses non-darwin), so check its format.
       - name: Build binary (smoke test)
+        env:
+          GOOS: darwin
+          GOARCH: arm64
+          CGO_ENABLED: "0"
         run: go build -trimpath -ldflags="-s -w -macos 15.0" -o komit .
 
-      - name: Verify binary runs
-        run: ./komit --version
+      - name: Verify architecture
+        run: |
+          info="$(file komit)"
+          echo "$info"
+          if ! grep -q 'Mach-O 64-bit' <<<"$info" || ! grep -qw 'arm64' <<<"$info"; then
+            echo "::error::expected a Mach-O arm64 executable"
+            exit 1
+          fi
