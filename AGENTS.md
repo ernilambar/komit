@@ -64,17 +64,22 @@ static analysis.
   `1` error, `130` cancelled (see `README.md`). Never call `os.Exit` outside `main`. A failed
   push must keep the commit.
 - **Changelog.** `CHANGELOG.md` is maintained with
-  [`@nilambar/flatlog`](https://github.com/ernilambar/flatlog). Record user-facing changes
-  with `npx @nilambar/flatlog bullet "Added: ..."` (allowed prefixes: `Added:`, `Changed:`,
-  `Fixed:`), promote the unreleased block with `npx @nilambar/flatlog release <version>`
-  before tagging. `npx @nilambar/flatlog validate` checks structure at any time, including
-  with an unreleased block.
+  [`@nilambar/flatlog`](https://github.com/ernilambar/flatlog) 3.x. Record user-facing
+  changes with `npx @nilambar/flatlog bullet "Added: ..."` (allowed prefixes: `Added:`,
+  `Changed:`, `Fixed:`; bullets are grouped in that order, and the first word after the
+  prefix must be capitalized or backticked, e.g. `` `komit status` ``). Promote the
+  unreleased block with `npx @nilambar/flatlog release <version>` before tagging, then run
+  `npx @nilambar/flatlog next` to start the next block. `npx @nilambar/flatlog validate`
+  checks structure at any time; an empty unreleased block is only a warning.
 
 ## Releases
 
-1. Add pending entries, then promote them: `npx @nilambar/flatlog release <version>`.
+1. Add pending entries under the unreleased block, then promote them:
+   `npx @nilambar/flatlog release <version>`.
 2. Validate the changelog: `npx @nilambar/flatlog validate <version>`. This also requires
-   the topmost version to match `<version>`, so run it only after promoting the release.
+   the topmost version to match `<version>` and no unreleased block, so run it only after
+   promoting the release.
+3. After tagging and publishing, start the next block: `npx @nilambar/flatlog next`.
 
 ## Quality gate
 

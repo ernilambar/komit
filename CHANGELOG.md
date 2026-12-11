@@ -1,10 +1,10 @@
 # Changelog
 
 ## X.X.X - YYYY-MM-DD
-- Fixed: komit status with providers that have no /models endpoint or require a key for it
+- Fixed: `komit status` with providers that have no /models endpoint or require a key for it
 
 ## 0.1.11 - 2026-12-09
-- Fixed: komit status rejects unexpected arguments
+- Fixed: `komit status` rejects unexpected arguments
 
 ## 0.1.10 - 2026-12-08
 - Changed: Offer manual entry when subject generation fails
@@ -13,15 +13,15 @@
 - Fixed: Never use a subject from a reply cut off by the token limit
 
 ## 0.1.9 - 2026-12-07
-- Added: count and push config keys
-- Added: komit status shows count and push
+- Added: Count and push config keys
+- Added: `komit status` shows count and push
 - Changed: -n defaults to 1 and accepts only 1 or 2
 - Changed: With two subjects, the second is a shorter, broader version of the first
 - Fixed: -n 2 and -y can be combined with --dry-run
 
 ## 0.1.8 - 2026-11-30
 - Changed: Config file is now config.toml
-- Changed: komit status marks the config file as found or not found
+- Changed: `komit status` marks the config file as found or not found
 
 ## 0.1.7 - 2026-11-30
 - Added: -d short flag for --dry-run
@@ -32,7 +32,7 @@
 
 ## 0.1.5 - 2026-11-29
 - Added: Config file at ~/.config/komit/config.json, overridden by KOMIT_* env vars
-- Added: komit status shows whether each setting came from env or the config file
+- Added: `komit status` shows whether each setting came from env or the config file
 - Added: Warn when the config file holds api_key and is readable by other users
 
 ## 0.1.4 - 2026-11-28
