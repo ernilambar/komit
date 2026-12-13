@@ -1,6 +1,7 @@
 # Changelog
 
 ## X.X.X - YYYY-MM-DD
+- Changed: Show staged files with status and total line counts
 - Fixed: `komit status` with providers that have no /models endpoint or require a key for it
 
 ## 0.1.11 - 2026-12-09

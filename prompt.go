@@ -3,6 +3,8 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
+	"io"
 	"os"
 	"strings"
 
@@ -28,6 +30,119 @@ func stdoutIsTTY() bool {
 
 func isTTY(f *os.File) bool {
 	return term.IsTerminal(f.Fd())
+}
+
+const (
+	maxSummaryLines = 10
+	maxSummaryPath  = 40
+)
+
+const (
+	ansiReset  = "\x1b[0m"
+	ansiRed    = "\x1b[31m"
+	ansiGreen  = "\x1b[32m"
+	ansiYellow = "\x1b[33m"
+	ansiCyan   = "\x1b[36m"
+)
+
+// colorOutput reports whether f can take ANSI styling.
+func colorOutput(f *os.File) bool {
+	return isTTY(f) && os.Getenv("NO_COLOR") == ""
+}
+
+// renderChanges prints the staged change totals and one row per file. Rows are
+// capped, but the header always counts and totals every staged file.
+func renderChanges(w io.Writer, changes []stagedChange, color bool) {
+	if len(changes) == 0 {
+		return
+	}
+
+	added, deleted := 0, 0
+	paths := make([]string, len(changes))
+	for i, change := range changes {
+		paths[i] = summaryPath(change)
+		if !change.Binary {
+			added += change.Added
+			deleted += change.Deleted
+		}
+	}
+
+	shown := min(len(changes), maxSummaryLines)
+	_, _ = fmt.Fprintf(w, "%d %s · %s %s\n\n",
+		len(changes), plural(len(changes), "file"),
+		paint(fmt.Sprintf("+%d", added), ansiGreen, color),
+		paint(fmt.Sprintf("−%d", deleted), ansiRed, color),
+	)
+	for i := range shown {
+		change := changes[i]
+		status := "?"
+		if change.Status != "" {
+			status = change.Status[:1]
+		}
+		_, _ = fmt.Fprintln(w, "  "+paint(status, statusStyle(change.Status), color)+"  "+paths[i])
+	}
+	if more := len(changes) - shown; more > 0 {
+		_, _ = fmt.Fprintf(w, "  … and %d more %s\n", more, plural(more, "file"))
+	}
+}
+
+// summaryPath shows a rename or copy as one old-to-new value.
+func summaryPath(change stagedChange) string {
+	path := change.Path
+	if change.OldPath != "" {
+		path = change.OldPath + " → " + change.Path
+	}
+	return shortenPath(path, maxSummaryPath)
+}
+
+// shortenPath middle-truncates s to limit runes.
+func shortenPath(s string, limit int) string {
+	runes := []rune(s)
+	if len(runes) <= limit {
+		return s
+	}
+	if limit <= 0 {
+		return ""
+	}
+	if limit == 1 {
+		return "…"
+	}
+	keep := limit - 1
+	head := (keep + 1) / 2
+	tail := keep - head
+	return string(runes[:head]) + "…" + string(runes[len(runes)-tail:])
+}
+
+func statusStyle(status string) string {
+	if status == "" {
+		return ""
+	}
+	switch status[0] {
+	case 'A':
+		return ansiGreen
+	case 'M':
+		return ansiYellow
+	case 'D':
+		return ansiRed
+	case 'R', 'C':
+		return ansiCyan
+	default:
+		return ""
+	}
+}
+
+func paint(s, style string, color bool) string {
+	if !color || style == "" {
+		return s
+	}
+	return style + s + ansiReset
+}
+
+func plural(n int, word string) string {
+	if n == 1 {
+		return word
+	}
+	return word + "s"
 }
 
 // fallbackToWriteOwn reports whether a failed generation should offer manual

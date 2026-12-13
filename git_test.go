@@ -211,7 +211,71 @@ func TestStagedDiffFromSubdirectory(t *testing.T) {
 	}
 }
 
-func TestStagedShortstat(t *testing.T) {
+func TestParseNameStatus(t *testing.T) {
+	out := "M\x00main.go\x00A\x00new file.go\x00R100\x00old.go\x00new.go\x00"
+	got, err := parseNameStatus(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []stagedChange{
+		{Status: "M", Path: "main.go"},
+		{Status: "A", Path: "new file.go"},
+		{Status: "R100", OldPath: "old.go", Path: "new.go"},
+	}
+	if len(got) != len(want) {
+		t.Fatalf("parseNameStatus returned %d records, want %d", len(got), len(want))
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Errorf("record %d = %+v, want %+v", i, got[i], want[i])
+		}
+	}
+
+	if got, err := parseNameStatus(""); err != nil || len(got) != 0 {
+		t.Errorf("empty output: %v, %v; want nil, nil", got, err)
+	}
+	if _, err := parseNameStatus("R100\x00old.go"); err == nil {
+		t.Error("truncated rename parsed without an error")
+	}
+}
+
+func TestParseNumstat(t *testing.T) {
+	out := "12\t4\tmain.go\x00-\t-\tassets/logo.png\x001\t0\t\x00old.go\x00new.go\x00"
+	got, err := parseNumstat(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]lineCount{
+		"main.go":         {Added: 12, Deleted: 4},
+		"assets/logo.png": {Binary: true},
+		"new.go":          {Added: 1, Deleted: 0},
+	}
+	if len(got) != len(want) {
+		t.Fatalf("parseNumstat returned %d records, want %d", len(got), len(want))
+	}
+	for path, count := range want {
+		if got[path] != count {
+			t.Errorf("%s = %+v, want %+v", path, got[path], count)
+		}
+	}
+
+	if _, err := parseNumstat("12\t4\x00"); err == nil {
+		t.Error("malformed record parsed without an error")
+	}
+}
+
+func TestFormatFileList(t *testing.T) {
+	changes := []stagedChange{
+		{Status: "M", Path: "a.go"},
+		{Status: "R100", OldPath: "b.go", Path: "c.go"},
+	}
+	want := "M\ta.go\nR100\tb.go\tc.go\n"
+	if got := formatFileList(changes); got != want {
+		t.Errorf("formatFileList = %q, want %q", got, want)
+	}
+}
+
+func TestStagedChanges(t *testing.T) {
 	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
 	dir := t.TempDir()
 	run := func(args ...string) {
@@ -222,27 +286,77 @@ func TestStagedShortstat(t *testing.T) {
 			t.Fatalf("git %v: %v\n%s", args, err, out)
 		}
 	}
-	run("init", "-q")
-	t.Chdir(dir)
-
-	if got, err := stagedShortstat(); err != nil || got != "" {
-		t.Fatalf("empty index: %q, %v; want empty, nil", got, err)
-	}
-
-	for name, content := range map[string]string{"a.txt": "a\n", "b.txt": "b\n"} {
+	write := func(name, content string) {
+		t.Helper()
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
-	run("add", ".")
+	run("init", "-q")
+	run("config", "user.name", "t")
+	run("config", "user.email", "t@example.com")
+	t.Chdir(dir)
 
-	got, err := stagedShortstat()
+	if got, err := stagedChanges(); err != nil || len(got) != 0 {
+		t.Fatalf("empty index: %v, %v; want nil, nil", got, err)
+	}
+
+	write("a.txt", "one\n")
+	write("gone.txt", "gone\n")
+	write("old.go", "package old\n")
+	run("add", ".")
+	run("commit", "-q", "-m", "Init")
+
+	write("a.txt", "one\ntwo\n")
+	write("new file.txt", "new\n")
+	if err := os.Remove(filepath.Join(dir, "gone.txt")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "logo.png"), []byte{0, 1, 2, 3}, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	run("add", "-A")
+	run("mv", "old.go", "renamed.go")
+
+	changes, err := stagedChanges()
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"2 files changed", "2 insertions(+)"} {
-		if !strings.Contains(got, want) {
-			t.Errorf("stagedShortstat = %q, missing %q", got, want)
+	byPath := make(map[string]stagedChange, len(changes))
+	for _, change := range changes {
+		byPath[change.Path] = change
+	}
+
+	tests := []struct {
+		path           string
+		status         string
+		oldPath        string
+		added, deleted int
+		binary         bool
+	}{
+		{"a.txt", "M", "", 1, 0, false},
+		{"new file.txt", "A", "", 1, 0, false},
+		{"gone.txt", "D", "", 0, 1, false},
+		{"renamed.go", "R", "old.go", 0, 0, false},
+		{"logo.png", "A", "", 0, 0, true},
+	}
+	for _, tt := range tests {
+		change, ok := byPath[tt.path]
+		if !ok {
+			t.Errorf("%s missing from %+v", tt.path, changes)
+			continue
+		}
+		if !strings.HasPrefix(change.Status, tt.status) {
+			t.Errorf("%s status = %q, want prefix %q", tt.path, change.Status, tt.status)
+		}
+		if change.OldPath != tt.oldPath {
+			t.Errorf("%s old path = %q, want %q", tt.path, change.OldPath, tt.oldPath)
+		}
+		if change.Added != tt.added || change.Deleted != tt.deleted {
+			t.Errorf("%s lines = +%d −%d, want +%d −%d", tt.path, change.Added, change.Deleted, tt.added, tt.deleted)
+		}
+		if change.Binary != tt.binary {
+			t.Errorf("%s binary = %v, want %v", tt.path, change.Binary, tt.binary)
 		}
 	}
 }
@@ -343,11 +457,11 @@ func TestPreviewAllLeavesRealIndex(t *testing.T) {
 			t.Fatal(err)
 		}
 		defer cleanup()
-		files, err := stagedFiles()
+		changes, err := stagedChanges()
 		if err != nil {
 			t.Fatal(err)
 		}
-		return files
+		return formatFileList(changes)
 	}
 
 	t.Run("existing index", func(t *testing.T) {
