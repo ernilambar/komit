@@ -130,7 +130,7 @@ func run() int {
 		return 1
 	}
 
-	input, files, err := buildModelInput()
+	input, changes, err := buildModelInput()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "komit:", err)
 		return 1
@@ -149,16 +149,9 @@ func run() int {
 		return 0
 	}
 
-	summary, err := stagedShortstat()
-	if err != nil {
-		fmt.Fprintln(os.Stderr, "komit:", err)
-		return 1
-	}
 	if opts.yes {
 		// stderr keeps the subject on stdout parseable for scripts.
-		if summary != "" {
-			fmt.Fprintln(os.Stderr, summary)
-		}
+		renderChanges(os.Stderr, changes, colorOutput(os.Stderr))
 		var subjects []string
 		if stdoutIsTTY() {
 			subjects, err = generateWithSpinner(cfg, input, count, nil)
@@ -175,15 +168,8 @@ func run() int {
 		subject = subjects[0]
 		fmt.Println(subject)
 	} else {
-		// With -a the list of what was staged matters more than the totals.
-		if opts.all && files != "" {
-			fmt.Print(files)
-			if !strings.HasSuffix(files, "\n") {
-				fmt.Println()
-			}
-		} else if summary != "" {
-			fmt.Println(summary)
-		}
+		renderChanges(os.Stdout, changes, colorOutput(os.Stdout))
+		fmt.Println()
 		subject, err = chooseSubject(cfg, input, count)
 		if errors.Is(err, huh.ErrUserAborted) {
 			return 130

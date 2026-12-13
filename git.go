@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"os/exec"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 )
@@ -134,24 +135,145 @@ func checkStaged() error {
 	return fmt.Errorf("git diff --cached --quiet: %s", msg)
 }
 
-// stagedShortstat returns git's one-line summary of the staged diff, e.g.
-// "3 files changed, 10 insertions(+), 2 deletions(-)".
-func stagedShortstat() (string, error) {
-	out, err := gitOutput("diff", "--cached", "--shortstat")
-	if err != nil {
-		return "", fmt.Errorf("git diff --cached --shortstat: %w", err)
-	}
-	return strings.TrimSpace(out), nil
+// stagedChange is one staged path with its status and line counts. OldPath is
+// set for renames and copies, where Path is the destination.
+type stagedChange struct {
+	Status  string
+	OldPath string
+	Path    string
+	Added   int
+	Deleted int
+	Binary  bool
 }
 
-// stagedFiles lists staged paths with their A/M/D/R status, which tells the
-// model directly whether a file was added, changed, removed or renamed.
-func stagedFiles() (string, error) {
-	out, err := gitOutput("diff", "--cached", "--name-status")
+// lineCount is one numstat record.
+type lineCount struct {
+	Added   int
+	Deleted int
+	Binary  bool
+}
+
+// stagedChanges lists every staged path with its status and line counts.
+// Statuses and counts come from separate NUL-delimited commands: name-status
+// encodes renames as one record with two paths, numstat as an empty path
+// followed by two path fields.
+func stagedChanges() ([]stagedChange, error) {
+	names, err := gitOutput("diff", "--cached", "--name-status", "-z")
 	if err != nil {
-		return "", fmt.Errorf("git diff --cached --name-status: %w", err)
+		return nil, fmt.Errorf("git diff --cached --name-status: %w", err)
 	}
-	return capFiles(out), nil
+	changes, err := parseNameStatus(names)
+	if err != nil {
+		return nil, err
+	}
+
+	countsOut, err := gitOutput("diff", "--cached", "--numstat", "-z")
+	if err != nil {
+		return nil, fmt.Errorf("git diff --cached --numstat: %w", err)
+	}
+	counts, err := parseNumstat(countsOut)
+	if err != nil {
+		return nil, err
+	}
+	for i := range changes {
+		count, ok := counts[changes[i].Path]
+		if !ok {
+			continue
+		}
+		changes[i].Added = count.Added
+		changes[i].Deleted = count.Deleted
+		changes[i].Binary = count.Binary
+	}
+	return changes, nil
+}
+
+// parseNameStatus parses NUL-delimited name-status output. Rename and copy
+// records carry the old path followed by the new path.
+func parseNameStatus(out string) ([]stagedChange, error) {
+	fields := strings.Split(out, "\x00")
+	var changes []stagedChange
+	for i := 0; i < len(fields); {
+		status := fields[i]
+		i++
+		if status == "" {
+			continue
+		}
+		if i >= len(fields) {
+			return nil, errors.New("git diff --cached --name-status: truncated record")
+		}
+		path := fields[i]
+		i++
+		change := stagedChange{Status: status, Path: path}
+		if status[0] == 'R' || status[0] == 'C' {
+			if i >= len(fields) {
+				return nil, errors.New("git diff --cached --name-status: truncated rename")
+			}
+			change.OldPath = path
+			change.Path = fields[i]
+			i++
+		}
+		changes = append(changes, change)
+	}
+	return changes, nil
+}
+
+// parseNumstat parses NUL-delimited numstat output keyed by destination path.
+// A rename or copy leaves the inline path empty and appends old then new path.
+func parseNumstat(out string) (map[string]lineCount, error) {
+	fields := strings.Split(out, "\x00")
+	counts := make(map[string]lineCount)
+	for i := 0; i < len(fields); {
+		record := fields[i]
+		i++
+		if record == "" {
+			continue
+		}
+		parts := strings.SplitN(record, "\t", 3)
+		if len(parts) != 3 {
+			return nil, errors.New("git diff --cached --numstat: malformed record")
+		}
+		path := parts[2]
+		if path == "" {
+			if i+1 >= len(fields) {
+				return nil, errors.New("git diff --cached --numstat: truncated rename")
+			}
+			path = fields[i+1]
+			i += 2
+		}
+		count := lineCount{}
+		if parts[0] == "-" && parts[1] == "-" {
+			count.Binary = true
+		} else {
+			added, err := strconv.Atoi(parts[0])
+			if err != nil {
+				return nil, fmt.Errorf("git diff --cached --numstat: %w", err)
+			}
+			deleted, err := strconv.Atoi(parts[1])
+			if err != nil {
+				return nil, fmt.Errorf("git diff --cached --numstat: %w", err)
+			}
+			count.Added = added
+			count.Deleted = deleted
+		}
+		counts[path] = count
+	}
+	return counts, nil
+}
+
+// formatFileList renders changes in name-status form for the model.
+func formatFileList(changes []stagedChange) string {
+	var b strings.Builder
+	for _, change := range changes {
+		b.WriteString(change.Status)
+		b.WriteByte('\t')
+		if change.OldPath != "" {
+			b.WriteString(change.OldPath)
+			b.WriteByte('\t')
+		}
+		b.WriteString(change.Path)
+		b.WriteByte('\n')
+	}
+	return b.String()
 }
 
 // capFiles keeps the first maxFileLines lines of out and counts the rest.
@@ -314,16 +436,17 @@ func cutLines(s string, limit int) string {
 }
 
 // buildModelInput assembles the staged file list and the filtered, size-capped
-// diff sent to the model. It also returns the file list for display.
-func buildModelInput() (string, string, error) {
-	files, err := stagedFiles()
+// diff sent to the model. It also returns every staged change for display.
+func buildModelInput() (string, []stagedChange, error) {
+	changes, err := stagedChanges()
 	if err != nil {
-		return "", "", err
+		return "", nil, err
 	}
 	diff, err := stagedDiff()
 	if err != nil {
-		return "", "", err
+		return "", nil, err
 	}
+	files := capFiles(formatFileList(changes))
 
 	var b strings.Builder
 	b.WriteString("Staged files (A added, M modified, D deleted, R renamed):\n")
@@ -333,7 +456,7 @@ func buildModelInput() (string, string, error) {
 	}
 	b.WriteString("\nStaged diff:\n")
 	b.WriteString(diff)
-	return b.String(), files, nil
+	return b.String(), changes, nil
 }
 
 // gitStream runs a git command with its output streamed to the terminal.
