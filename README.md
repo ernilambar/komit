@@ -178,7 +178,7 @@ Server and model problems are warnings; missing required config or a failed gene
 |---|---|
 | `0` | Success |
 | `1` | Error: unsupported platform, invalid flags, missing config, nothing staged, server unreachable, commit or push failed |
-| `130` | Cancelled in the interactive prompt or during generation |
+| `130` | Cancelled at a prompt (Esc or Ctrl+C) or during generation (Ctrl+C) |
 
 If the push fails, the commit is kept.
 
