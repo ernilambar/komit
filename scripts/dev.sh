@@ -32,6 +32,7 @@ Commands:
   status         Run 'komit status' from source
   check          gofmt, go vet, go test (same as CI)
   install        Install to \$(go env GOPATH)/bin
+  uninstall      Remove the go-installed binary, leaving any Homebrew copy
 EOF
 }
 
@@ -61,6 +62,25 @@ check)
 	;;
 install)
 	go install -trimpath -ldflags="$ldflags" .
+	;;
+uninstall)
+	bin="$(go env GOBIN)"
+	[[ -n "$bin" ]] || bin="$(go env GOPATH)/bin"
+	target="$bin/komit"
+	prefix="$(brew --prefix 2>/dev/null || true)"
+	if [[ -L "$target" || ( -n "$prefix" && "$target" == "$prefix"/* ) ]]; then
+		echo "refusing: $target is not a go-installed binary; use the owning package manager" >&2
+		exit 1
+	fi
+	if [[ -e "$target" ]]; then
+		rm -f "$target"
+		echo "removed $target"
+	else
+		echo "not installed at $target"
+	fi
+	if other="$(command -v komit)"; then
+		echo "komit now resolves to $other"
+	fi
 	;;
 *)
 	usage
