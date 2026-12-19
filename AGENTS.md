@@ -64,7 +64,7 @@ static analysis.
   `1` error, `130` cancelled (see `README.md`). Never call `os.Exit` outside `main`. A failed
   push must keep the commit.
 - **Changelog.** `CHANGELOG.md` is maintained with
-  [`@nilambar/flatlog`](https://github.com/ernilambar/flatlog) 3.x. Record user-facing
+  [`@nilambar/flatlog`](https://github.com/ernilambar/flatlog) 3.2.x. Record user-facing
   changes with `npx @nilambar/flatlog bullet "Added: ..."` (allowed prefixes: `Added:`,
   `Changed:`, `Fixed:`; bullets are grouped in that order, and the first word after the
   prefix must be capitalized or backticked, e.g. `` `komit status` ``). Promote the
