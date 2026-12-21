@@ -1,6 +1,6 @@
 # Changelog
 
-## X.X.X - YYYY-MM-DD
+## 0.1.14 - 2026-12-21
 - Added: `--hint` flag for extra guidance to the model
 
 ## 0.1.13 - 2026-12-21
