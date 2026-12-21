@@ -153,8 +153,8 @@ func fallbackToWriteOwn(err error) bool {
 
 // chooseSubject runs the interactive selection loop and returns the subject to
 // commit. It returns huh.ErrUserAborted when the user cancels.
-func chooseSubject(cfg config, input string, n int) (string, error) {
-	subjects, err := generateWithSpinner(cfg, input, n, nil)
+func chooseSubject(cfg config, input string, n int, hint string) (string, error) {
+	subjects, err := generateWithSpinner(cfg, input, n, nil, hint)
 	writeOwn := fallbackToWriteOwn(err)
 	if err != nil && !writeOwn {
 		return "", err
@@ -178,7 +178,7 @@ func chooseSubject(cfg config, input string, n int) (string, error) {
 			case pickRegenerate:
 				// A failed regenerate keeps the current list and says why.
 				avoid := append(rejected, subjects...)
-				fresh, err := generateWithSpinner(cfg, input, n, avoid)
+				fresh, err := generateWithSpinner(cfg, input, n, avoid, hint)
 				switch {
 				case errors.Is(err, huh.ErrUserAborted):
 					return "", err
@@ -210,13 +210,13 @@ func chooseSubject(cfg config, input string, n int) (string, error) {
 
 // generateWithSpinner runs suggestSubjects behind a spinner. Ctrl+C returns
 // huh.ErrUserAborted.
-func generateWithSpinner(cfg config, input string, n int, rejected []string) ([]string, error) {
+func generateWithSpinner(cfg config, input string, n int, rejected []string, hint string) ([]string, error) {
 	var subjects []string
 	err := spinner.New().
 		Title(" Generating subjects…").
 		ActionWithErr(func(context.Context) error {
 			var err error
-			subjects, err = suggestSubjects(cfg, input, n, rejected)
+			subjects, err = suggestSubjects(cfg, input, n, rejected, hint)
 			return err
 		}).
 		Run()

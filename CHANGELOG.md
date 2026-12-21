@@ -1,5 +1,8 @@
 # Changelog
 
+## X.X.X - YYYY-MM-DD
+- Added: `--hint` flag for extra guidance to the model
+
 ## 0.1.13 - 2026-12-21
 - Added: `api_key_env` config key to read the API key from a named environment variable
 

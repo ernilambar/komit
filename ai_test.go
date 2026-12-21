@@ -17,8 +17,8 @@ func TestSystemPrompt(t *testing.T) {
 		want    []string
 		notWant []string
 	}{
-		{1, []string{"Describe the whole diff", "Return one subject, nothing else."}, []string{"shorter, broader"}},
-		{2, []string{"Describe the whole diff", "Return exactly 2 subjects", "names the component and the behavior", "shorter, broader version of the first"}, []string{"Vary wording"}},
+		{1, []string{"Describe the whole diff", "Author-provided context", "Return one subject, nothing else."}, []string{"shorter, broader"}},
+		{2, []string{"Describe the whole diff", "Author-provided context", "Return exactly 2 subjects", "names the component and the behavior", "shorter, broader version of the first"}, []string{"Vary wording"}},
 	}
 	for _, tt := range tests {
 		prompt := systemPrompt(tt.n)
@@ -51,7 +51,7 @@ func TestSuggestSubjectsEmptyReply(t *testing.T) {
 			}))
 			defer srv.Close()
 
-			_, err := suggestSubjects(config{BaseURL: srv.URL, Model: "m"}, "diff", 2, nil)
+			_, err := suggestSubjects(config{BaseURL: srv.URL, Model: "m"}, "diff", 2, nil, "")
 			if err != tt.want {
 				t.Fatalf("err = %v, want %v", err, tt.want)
 			}
@@ -87,7 +87,7 @@ func TestSuggestSubjectsRejectsTruncatedReply(t *testing.T) {
 			}))
 			defer srv.Close()
 
-			subjects, err := suggestSubjects(config{BaseURL: srv.URL, Model: "m"}, "diff", 2, nil)
+			subjects, err := suggestSubjects(config{BaseURL: srv.URL, Model: "m"}, "diff", 2, nil, "")
 			if err != errTokenLimit {
 				t.Fatalf("err = %v, want %v", err, errTokenLimit)
 			}
@@ -120,7 +120,7 @@ func TestChatCompletionDropsRejectedParams(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	subjects, err := suggestSubjects(config{BaseURL: srv.URL, Model: "m"}, "diff", 1, nil)
+	subjects, err := suggestSubjects(config{BaseURL: srv.URL, Model: "m"}, "diff", 1, nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -144,10 +144,73 @@ func TestChatCompletionKeepsOtherErrors(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	if _, err := suggestSubjects(config{BaseURL: srv.URL, Model: "m"}, "diff", 1, nil); err == nil {
+	if _, err := suggestSubjects(config{BaseURL: srv.URL, Model: "m"}, "diff", 1, nil, ""); err == nil {
 		t.Fatal("want error")
 	}
 	if requests != 1 {
 		t.Fatalf("requests = %d, want 1", requests)
+	}
+}
+
+// TestGenerateSubjectsHint guards where author guidance lands: trimmed at the
+// end of the user message, before any rejected subjects, and omitted when blank.
+func TestGenerateSubjectsHint(t *testing.T) {
+	tests := []struct {
+		name     string
+		hint     string
+		rejected []string
+		want     []string
+		notWant  []string
+	}{
+		{
+			name:    "blank omitted",
+			hint:    " \n\t",
+			want:    []string{"diff"},
+			notWant: []string{"Author-provided context"},
+		},
+		{
+			name:    "provided and trimmed",
+			hint:    "  main change is the parser \n",
+			want:    []string{"diff\n\nAuthor-provided context (use for intent and naming; output rules still apply):\nmain change is the parser"},
+			notWant: []string{"parser \n"},
+		},
+		{
+			name:     "kept on regenerate",
+			hint:     "main change is the parser",
+			rejected: []string{"Update code"},
+			want: []string{
+				"main change is the parser\n\nThe user rejected these subjects; write different ones:\nUpdate code",
+			},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var body chatRequest
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+					t.Error(err)
+				}
+				_, _ = w.Write([]byte(`{"choices":[{"message":{"role":"assistant","content":"Add parser"},"finish_reason":"stop"}]}`))
+			}))
+			defer srv.Close()
+
+			if _, _, err := generateSubjects(config{BaseURL: srv.URL, Model: "m"}, "diff", 1, tt.rejected, tt.hint); err != nil {
+				t.Fatal(err)
+			}
+			if len(body.Messages) != 2 {
+				t.Fatalf("messages = %d, want 2", len(body.Messages))
+			}
+			user := body.Messages[1].Content
+			for _, want := range tt.want {
+				if !strings.Contains(user, want) {
+					t.Errorf("user message is missing %q:\n%s", want, user)
+				}
+			}
+			for _, notWant := range tt.notWant {
+				if strings.Contains(user, notWant) {
+					t.Errorf("user message contains %q:\n%s", notWant, user)
+				}
+			}
+		})
 	}
 }

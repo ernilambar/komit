@@ -149,6 +149,7 @@ The menu offers the generated subjects, `↻ Regenerate`, and `✎ Write my own`
 | `--push` | Push after committing, overriding `push = false` |
 | `--no-push` | Commit without pushing, overriding `push = true` |
 | `--model <name>` | Override `KOMIT_MODEL` and `model` |
+| `--hint <text>` | Extra guidance for the model, such as the intent of the change or a naming preference. Advisory only; the subject rules still apply |
 | `-V`, `--version` | Print version and exit |
 | `-h`, `--help` | Print help and exit |
 
@@ -161,6 +162,7 @@ komit                  # generate a subject, commit, push
 komit -a -n 2          # stage all changes, pick from 2 candidates
 komit -ay              # stage, commit the first suggestion, push
 komit --dry-run        # preview candidates only
+komit --hint="pure refactor, no behavior change"
 ```
 
 The interactive menu needs a terminal. In scripts or with piped stdin, use `-y` or `--dry-run`.
@@ -201,6 +203,7 @@ If the push fails, the commit is kept.
 - `git diff --cached --name-status`, capped at 50 files with a count of the rest.
 - The staged diff with one line of context, capped at 8 KB and split evenly across files, so every file keeps its header and a share of its hunks. Changes to `*.lock`, `package-lock.json`, `go.sum`, `*.min.*`, `*.map` and `*.svg` files, and to `dist/`, `vendor/` and `__snapshots__/` directories, are left out.
 - On regenerate, the subjects already rejected, with sampling loosened so the new list differs.
+- The text passed with `--hint`, used for intent and naming without overriding the subject rules.
 
 8 KB is roughly 2.3k tokens. An Ollama context window below 4096 tokens (older or customized setups) can overflow and drop the start of the prompt; set `OLLAMA_CONTEXT_LENGTH=4096` and restart the server to raise it.
 

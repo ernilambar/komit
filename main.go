@@ -24,6 +24,7 @@ type options struct {
 	push   bool
 	all    bool
 	model  string
+	hint   string
 	yes    bool
 	count  int
 }
@@ -50,6 +51,7 @@ func run() int {
 	pflag.BoolVar(&opts.push, "push", false, "push after committing (overrides push = false)")
 	pflag.BoolVarP(&opts.all, "all", "a", false, "stage all changes, including untracked files")
 	pflag.StringVar(&opts.model, "model", "", "model to use (overrides KOMIT_MODEL)")
+	pflag.StringVar(&opts.hint, "hint", "", "extra guidance for the model when writing subjects")
 	pflag.BoolVarP(&opts.yes, "yes", "y", false, "commit the first suggestion without prompting")
 	pflag.IntVarP(&opts.count, "count", "n", 1, fmt.Sprintf("number of candidates, 1 or %d", maxCount))
 	showVersion := pflag.BoolP("version", "V", false, "print version and exit")
@@ -141,7 +143,7 @@ func run() int {
 
 	var subject string
 	if opts.dryRun {
-		subjects, err := suggestSubjects(cfg, input, count, nil)
+		subjects, err := suggestSubjects(cfg, input, count, nil, opts.hint)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "komit:", err)
 			return 1
@@ -157,9 +159,9 @@ func run() int {
 		renderChanges(os.Stderr, changes, colorOutput(os.Stderr))
 		var subjects []string
 		if stdoutIsTTY() {
-			subjects, err = generateWithSpinner(cfg, input, count, nil)
+			subjects, err = generateWithSpinner(cfg, input, count, nil, opts.hint)
 		} else {
-			subjects, err = suggestSubjects(cfg, input, count, nil)
+			subjects, err = suggestSubjects(cfg, input, count, nil, opts.hint)
 		}
 		if errors.Is(err, huh.ErrUserAborted) {
 			return 130
@@ -173,7 +175,7 @@ func run() int {
 	} else {
 		renderChanges(os.Stdout, changes, colorOutput(os.Stdout))
 		fmt.Println()
-		subject, err = chooseSubject(cfg, input, count)
+		subject, err = chooseSubject(cfg, input, count, opts.hint)
 		if errors.Is(err, huh.ErrUserAborted) {
 			return 130
 		}
