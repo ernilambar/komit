@@ -1,6 +1,6 @@
 # Changelog
 
-## X.X.X - YYYY-MM-DD
+## 0.1.13 - 2026-12-21
 - Added: `api_key_env` config key to read the API key from a named environment variable
 
 ## 0.1.12 - 2026-12-13
