@@ -23,9 +23,10 @@ export KOMIT_REASONING_EFFORT=   # optional; sent as reasoning_effort, e.g. none
 ```
 
 Settings can also live in `~/.config/komit/config.toml` (keys `base_url`, `model`,
-`api_key`, `reasoning_effort`, `count`, `push`; path override `KOMIT_CONFIG`). Env vars
-override the file. `count` and `push` have no env vars; `-n` and `--push`/`--no-push`
-override them.
+`api_key`, `api_key_env`, `reasoning_effort`, `count`, `push`; path override
+`KOMIT_CONFIG`). Env vars override the file. `api_key_env` names an environment variable
+holding the key and is mutually exclusive with `api_key`; `KOMIT_API_KEY` overrides both.
+`count` and `push` have no env vars; `-n` and `--push`/`--no-push` override them.
 `scripts/dev.sh` also loads `KOMIT_*` variables from a gitignored `.env` file. No build
 step is required before running; use `scripts/dev.sh build` for a versioned binary.
 

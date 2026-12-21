@@ -38,6 +38,9 @@ func runStatus(args []string) int {
 	if w := cfg.exposedWarning(); w != "" {
 		printCheck("⚠", "Config file exposed", w)
 	}
+	if w := cfg.keyEnvWarning(); w != "" {
+		printCheck("⚠", "API key variable unset", w)
+	}
 	if err := cfg.validate(); err != nil {
 		printCheck("✗", "Config incomplete", err.Error())
 		return 1
@@ -69,9 +72,12 @@ func checkModels(cfg config) {
 	var statusErr *httpStatusError
 	switch {
 	case errors.As(err, &statusErr) && (statusErr.Code == http.StatusUnauthorized || statusErr.Code == http.StatusForbidden):
-		if cfg.APIKey == "" {
-			printCheck("⚠", "API key required", fmt.Sprintf("/models returned %d; set KOMIT_API_KEY or api_key", statusErr.Code))
-		} else {
+		switch {
+		case cfg.UnsetKeyEnv != "":
+			printCheck("⚠", "API key required", fmt.Sprintf("/models returned %d; export %s", statusErr.Code, cfg.UnsetKeyEnv))
+		case cfg.APIKey == "":
+			printCheck("⚠", "API key required", fmt.Sprintf("/models returned %d; set KOMIT_API_KEY, api_key, or api_key_env", statusErr.Code))
+		default:
 			printCheck("⚠", "API key rejected", fmt.Sprintf("/models returned %d", statusErr.Code))
 		}
 		return

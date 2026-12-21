@@ -69,6 +69,48 @@ func TestLoadConfig(t *testing.T) {
 			sources: map[string]string{"KOMIT_BASE_URL": "file", "KOMIT_MODEL": "env"},
 		},
 		{
+			name:    "api_key_env names env var",
+			file:    ptr(configBody(map[string]string{"api_key_env": "CUSTOM_KEY"})),
+			env:     map[string]string{"CUSTOM_KEY": "secret"},
+			want:    config{APIKey: "secret"},
+			sources: map[string]string{"KOMIT_API_KEY": "env CUSTOM_KEY"},
+		},
+		{
+			name:    "KOMIT_API_KEY beats api_key_env",
+			file:    ptr(configBody(map[string]string{"api_key_env": "CUSTOM_KEY"})),
+			env:     map[string]string{"CUSTOM_KEY": "file-env-key", "KOMIT_API_KEY": "override"},
+			want:    config{APIKey: "override"},
+			sources: map[string]string{"KOMIT_API_KEY": "env"},
+		},
+		{
+			name: "api_key_env empty leaves key empty",
+			file: ptr(configBody(map[string]string{"api_key_env": "CUSTOM_KEY"})),
+			env:  map[string]string{"CUSTOM_KEY": ""},
+			want: config{UnsetKeyEnv: "CUSTOM_KEY"},
+		},
+		{
+			name:    "KOMIT_API_KEY covers empty api_key_env",
+			file:    ptr(configBody(map[string]string{"api_key_env": "CUSTOM_KEY"})),
+			env:     map[string]string{"CUSTOM_KEY": "", "KOMIT_API_KEY": "override"},
+			want:    config{APIKey: "override"},
+			sources: map[string]string{"KOMIT_API_KEY": "env"},
+		},
+		{
+			name:    "api_key_env with dollar sign",
+			file:    ptr(configBody(map[string]string{"api_key_env": "$CUSTOM_KEY"})),
+			wantErr: `api_key_env must be an environment variable name such as OPENAI_API_KEY, got "$CUSTOM_KEY"`,
+		},
+		{
+			name:    "api_key_env starting with digit",
+			file:    ptr(configBody(map[string]string{"api_key_env": "1KEY"})),
+			wantErr: `got "1KEY"`,
+		},
+		{
+			name:    "api_key and api_key_env both set",
+			file:    ptr(configBody(map[string]string{"api_key": "k", "api_key_env": "CUSTOM_KEY"})),
+			wantErr: "set only one of api_key and api_key_env",
+		},
+		{
 			name: "empty file",
 			file: ptr(""),
 			want: config{},
@@ -119,7 +161,7 @@ func TestLoadConfig(t *testing.T) {
 			if got.FileFound != (tt.file != nil) {
 				t.Errorf("FileFound = %v, want %v", got.FileFound, tt.file != nil)
 			}
-			if got.BaseURL != tt.want.BaseURL || got.Model != tt.want.Model || got.APIKey != tt.want.APIKey || got.ReasoningEffort != tt.want.ReasoningEffort {
+			if got.BaseURL != tt.want.BaseURL || got.Model != tt.want.Model || got.APIKey != tt.want.APIKey || got.ReasoningEffort != tt.want.ReasoningEffort || got.UnsetKeyEnv != tt.want.UnsetKeyEnv {
 				t.Errorf("got %+v, want %+v", got, tt.want)
 			}
 			if len(got.Sources) != len(tt.sources) {
@@ -251,6 +293,7 @@ func TestLoadConfigFileExposed(t *testing.T) {
 		{"key, world-readable", configBody(map[string]string{"api_key": "k"}), 0o644, true},
 		{"key, group-readable", configBody(map[string]string{"api_key": "k"}), 0o640, true},
 		{"key, owner-only", configBody(map[string]string{"api_key": "k"}), 0o600, false},
+		{"api_key_env, world-readable", configBody(map[string]string{"api_key_env": "CUSTOM_KEY"}), 0o644, false},
 		{"no key, world-readable", configBody(map[string]string{"model": "m"}), 0o644, false},
 	}
 	for _, tt := range tests {
@@ -271,5 +314,14 @@ func TestLoadConfigFileExposed(t *testing.T) {
 				t.Errorf("exposedWarning set = %v, want %v", got, tt.want)
 			}
 		})
+	}
+}
+
+func TestKeyEnvWarning(t *testing.T) {
+	if w := (config{}).keyEnvWarning(); w != "" {
+		t.Errorf("no UnsetKeyEnv: warning = %q, want empty", w)
+	}
+	if w := (config{UnsetKeyEnv: "CUSTOM_KEY"}).keyEnvWarning(); !strings.Contains(w, "CUSTOM_KEY") {
+		t.Errorf("warning = %q, want it to name CUSTOM_KEY", w)
 	}
 }
