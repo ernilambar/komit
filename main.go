@@ -94,6 +94,9 @@ func run() int {
 	if w := cfg.exposedWarning(); w != "" {
 		fmt.Fprintln(os.Stderr, "komit: warning:", w)
 	}
+	if w := cfg.keyEnvWarning(); w != "" {
+		fmt.Fprintln(os.Stderr, "komit: warning:", w)
+	}
 	if opts.model != "" {
 		cfg.Model = opts.model
 	}

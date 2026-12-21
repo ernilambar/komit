@@ -32,10 +32,27 @@ func (fc fileConfig) validate() error {
 	if fc.APIKey != "" && fc.APIKeyEnv != "" {
 		return errors.New("set only one of api_key and api_key_env")
 	}
+	if fc.APIKeyEnv != "" && !isEnvName(fc.APIKeyEnv) {
+		return fmt.Errorf("api_key_env must be an environment variable name such as OPENAI_API_KEY, got %q", fc.APIKeyEnv)
+	}
 	if fc.Count != nil && (*fc.Count < 1 || *fc.Count > maxCount) {
 		return fmt.Errorf("count must be 1 or %d, got %d", maxCount, *fc.Count)
 	}
 	return nil
+}
+
+// isEnvName reports whether s is a portable environment variable name:
+// letters, digits and underscores, not starting with a digit.
+func isEnvName(s string) bool {
+	for i, r := range s {
+		switch {
+		case r == '_', r >= 'A' && r <= 'Z', r >= 'a' && r <= 'z':
+		case r >= '0' && r <= '9' && i > 0:
+		default:
+			return false
+		}
+	}
+	return true
 }
 
 // decodeConfig parses the file strictly: unknown keys are an error and empty
@@ -81,7 +98,11 @@ type config struct {
 	// FileExposed reports whether the file holds api_key and is readable by
 	// group or others.
 	FileExposed bool
-	// Sources maps each resolved env name, plus "count" and "push", to "env" or "file".
+	// UnsetKeyEnv is the variable named by api_key_env when it is empty and
+	// no other source supplied the key.
+	UnsetKeyEnv string
+	// Sources maps each resolved env name, plus "count" and "push", to "env",
+	// "file", or "env NAME" for a key read via api_key_env.
 	Sources map[string]string
 }
 
@@ -130,6 +151,7 @@ func (c *config) resolveAPIKey(file fileConfig) string {
 			c.Sources["KOMIT_API_KEY"] = "env " + file.APIKeyEnv
 			return v
 		}
+		c.UnsetKeyEnv = file.APIKeyEnv
 	}
 	return ""
 }
@@ -196,6 +218,15 @@ func (c config) exposedWarning() string {
 		return ""
 	}
 	return "config file holds api_key and is readable by other users; run chmod 600 " + c.Path
+}
+
+// keyEnvWarning returns a warning when api_key_env names an empty variable,
+// or "" when there is none.
+func (c config) keyEnvWarning() string {
+	if c.UnsetKeyEnv == "" {
+		return ""
+	}
+	return "api_key_env names " + c.UnsetKeyEnv + ", which is not set; sending no API key"
 }
 
 // validate reports all missing required settings in one error.

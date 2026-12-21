@@ -120,7 +120,7 @@ For `count` and `push`, flags override the file, which overrides the default (`c
 
 - Set `KOMIT_CONFIG` to use a different file path. A missing file at that path is an error.
 - Unknown keys are rejected, so a typo such as `baseUrl` fails instead of being ignored.
-- Prefer the key out of the file? Set `api_key_env = "OPENAI_API_KEY"` and export `OPENAI_API_KEY`. Switching providers then changes only `base_url`, `model`, and `api_key_env` in the one file, keeping each provider's key in its own environment variable.
+- Prefer the key out of the file? Set `api_key_env = "OPENAI_API_KEY"` and export `OPENAI_API_KEY`; komit warns if it is unset. Switching providers then changes only `base_url`, `model`, and `api_key_env` in the one file, keeping each provider's key in its own environment variable.
 - An exported `KOMIT_*` variable overrides the file. When moving to the file, remove old `export KOMIT_*` lines from your shell profile; `komit status` shows where each value came from, including `(env OPENAI_API_KEY)` for `api_key_env`.
 
 komit exits with an error if a required setting is missing.
