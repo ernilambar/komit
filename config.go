@@ -21,6 +21,7 @@ type fileConfig struct {
 	BaseURL         string `toml:"base_url"`
 	Model           string `toml:"model"`
 	APIKey          string `toml:"api_key"`
+	APIKeyEnv       string `toml:"api_key_env"`
 	ReasoningEffort string `toml:"reasoning_effort"`
 	Count           *int   `toml:"count"`
 	Push            *bool  `toml:"push"`
@@ -28,6 +29,9 @@ type fileConfig struct {
 
 // validate checks settings whose valid range is narrower than their type.
 func (fc fileConfig) validate() error {
+	if fc.APIKey != "" && fc.APIKeyEnv != "" {
+		return errors.New("set only one of api_key and api_key_env")
+	}
 	if fc.Count != nil && (*fc.Count < 1 || *fc.Count > maxCount) {
 		return fmt.Errorf("count must be 1 or %d, got %d", maxCount, *fc.Count)
 	}
@@ -110,9 +114,24 @@ func loadConfig() (config, error) {
 	}
 	cfg.BaseURL = strings.TrimRight(cfg.resolve("KOMIT_BASE_URL", file.BaseURL), "/")
 	cfg.Model = cfg.resolve("KOMIT_MODEL", file.Model)
-	cfg.APIKey = cfg.resolve("KOMIT_API_KEY", file.APIKey)
+	cfg.APIKey = cfg.resolveAPIKey(file)
 	cfg.ReasoningEffort = cfg.resolve("KOMIT_REASONING_EFFORT", file.ReasoningEffort)
 	return cfg, nil
+}
+
+// resolveAPIKey resolves KOMIT_API_KEY, else the file's api_key, else the
+// environment variable named by the file's api_key_env.
+func (c *config) resolveAPIKey(file fileConfig) string {
+	if v := c.resolve("KOMIT_API_KEY", file.APIKey); v != "" {
+		return v
+	}
+	if file.APIKeyEnv != "" {
+		if v := os.Getenv(file.APIKeyEnv); v != "" {
+			c.Sources["KOMIT_API_KEY"] = "env " + file.APIKeyEnv
+			return v
+		}
+	}
+	return ""
 }
 
 // resolve returns the env value if non-empty, else the file value, and records

@@ -70,7 +70,7 @@ func checkModels(cfg config) {
 	switch {
 	case errors.As(err, &statusErr) && (statusErr.Code == http.StatusUnauthorized || statusErr.Code == http.StatusForbidden):
 		if cfg.APIKey == "" {
-			printCheck("⚠", "API key required", fmt.Sprintf("/models returned %d; set KOMIT_API_KEY or api_key", statusErr.Code))
+			printCheck("⚠", "API key required", fmt.Sprintf("/models returned %d; set KOMIT_API_KEY, api_key, or api_key_env", statusErr.Code))
 		} else {
 			printCheck("⚠", "API key rejected", fmt.Sprintf("/models returned %d", statusErr.Code))
 		}

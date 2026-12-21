@@ -1,5 +1,8 @@
 # Changelog
 
+## X.X.X - YYYY-MM-DD
+- Added: `api_key_env` config key to read the API key from a named environment variable
+
 ## 0.1.12 - 2026-12-13
 - Changed: Show staged files with status and total line counts
 - Fixed: `komit status` with providers that have no /models endpoint or require a key for it

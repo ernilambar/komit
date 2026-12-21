@@ -70,7 +70,19 @@ komit reads settings from `~/.config/komit/config.toml` (or `$XDG_CONFIG_HOME/ko
 
 Run `komit status` to see the path komit reads, then edit the file in any editor. komit rejects syntax errors and unknown keys.
 
-A hosted provider, with everything in one file:
+A hosted provider, with the key read from `OPENAI_API_KEY`:
+
+```toml
+base_url = "https://api.openai.com/v1"
+model = "gpt-5-mini"
+api_key_env = "OPENAI_API_KEY"
+```
+
+```sh
+export OPENAI_API_KEY=sk-...
+```
+
+Or keep the key in the file itself (`chmod 600` it first):
 
 ```toml
 base_url = "https://api.openai.com/v1"
@@ -96,18 +108,20 @@ model = "gemma3:4b"
 | `base_url` | `KOMIT_BASE_URL` | Yes | OpenAI-compatible API base URL, e.g. `http://127.0.0.1:11434/v1` |
 | `model` | `KOMIT_MODEL` | Yes, unless `--model` is passed | Model name |
 | `api_key` | `KOMIT_API_KEY` | No | Sent as `Authorization: Bearer` when set |
+| `api_key_env` | — | No | Name of an environment variable holding the key, e.g. `OPENAI_API_KEY`; set only one of `api_key` and `api_key_env` |
 | `reasoning_effort` | `KOMIT_REASONING_EFFORT` | No | Sent as `reasoning_effort` when set; use `none` to make reasoning models faster and cheaper |
 | `count` | — | No | Number of candidates, 1 or 2 (default 1) |
 | `push` | — | No | Push after committing (default `true`) |
 
 Precedence, first non-empty value wins: `--model` flag, then environment variable, then config file.
+For the key, `KOMIT_API_KEY` wins over the file; otherwise the file supplies `api_key` or the value of the variable named by `api_key_env`. Setting both `api_key` and `api_key_env` is an error.
 
 For `count` and `push`, flags override the file, which overrides the default (`count` 1, `push` true). These two keys have no environment variable: use `-n`/`--count` and `--push`/`--no-push`.
 
 - Set `KOMIT_CONFIG` to use a different file path. A missing file at that path is an error.
 - Unknown keys are rejected, so a typo such as `baseUrl` fails instead of being ignored.
-- Prefer the key out of the file? Leave `api_key` out and export `KOMIT_API_KEY` instead.
-- An exported `KOMIT_*` variable overrides the file. When moving to the file, remove old `export KOMIT_*` lines from your shell profile; `komit status` shows where each value came from.
+- Prefer the key out of the file? Set `api_key_env = "OPENAI_API_KEY"` and export `OPENAI_API_KEY`. Switching providers then changes only `base_url`, `model`, and `api_key_env` in the one file, keeping each provider's key in its own environment variable.
+- An exported `KOMIT_*` variable overrides the file. When moving to the file, remove old `export KOMIT_*` lines from your shell profile; `komit status` shows where each value came from, including `(env OPENAI_API_KEY)` for `api_key_env`.
 
 komit exits with an error if a required setting is missing.
 

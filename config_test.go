@@ -69,6 +69,31 @@ func TestLoadConfig(t *testing.T) {
 			sources: map[string]string{"KOMIT_BASE_URL": "file", "KOMIT_MODEL": "env"},
 		},
 		{
+			name:    "api_key_env names env var",
+			file:    ptr(configBody(map[string]string{"api_key_env": "CUSTOM_KEY"})),
+			env:     map[string]string{"CUSTOM_KEY": "secret"},
+			want:    config{APIKey: "secret"},
+			sources: map[string]string{"KOMIT_API_KEY": "env CUSTOM_KEY"},
+		},
+		{
+			name:    "KOMIT_API_KEY beats api_key_env",
+			file:    ptr(configBody(map[string]string{"api_key_env": "CUSTOM_KEY"})),
+			env:     map[string]string{"CUSTOM_KEY": "file-env-key", "KOMIT_API_KEY": "override"},
+			want:    config{APIKey: "override"},
+			sources: map[string]string{"KOMIT_API_KEY": "env"},
+		},
+		{
+			name: "api_key_env unset leaves key empty",
+			file: ptr(configBody(map[string]string{"api_key_env": "CUSTOM_KEY"})),
+			env:  map[string]string{"CUSTOM_KEY": ""},
+			want: config{},
+		},
+		{
+			name:    "api_key and api_key_env both set",
+			file:    ptr(configBody(map[string]string{"api_key": "k", "api_key_env": "CUSTOM_KEY"})),
+			wantErr: "set only one of api_key and api_key_env",
+		},
+		{
 			name: "empty file",
 			file: ptr(""),
 			want: config{},
@@ -251,6 +276,7 @@ func TestLoadConfigFileExposed(t *testing.T) {
 		{"key, world-readable", configBody(map[string]string{"api_key": "k"}), 0o644, true},
 		{"key, group-readable", configBody(map[string]string{"api_key": "k"}), 0o640, true},
 		{"key, owner-only", configBody(map[string]string{"api_key": "k"}), 0o600, false},
+		{"api_key_env, world-readable", configBody(map[string]string{"api_key_env": "CUSTOM_KEY"}), 0o644, false},
 		{"no key, world-readable", configBody(map[string]string{"model": "m"}), 0o644, false},
 	}
 	for _, tt := range tests {
