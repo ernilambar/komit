@@ -19,6 +19,8 @@ var (
 	numberingRe    = regexp.MustCompile(`^\d+[.)]\s*`)
 	bulletRe       = regexp.MustCompile(`^[-*](?:\s+|$)`)
 	headingRe      = regexp.MustCompile(`^#{1,6}(?:\s+|$)`)
+	fenceRe        = regexp.MustCompile("^\\s*```[^`]*$")
+	apostropheRe   = regexp.MustCompile(`(\pL)'(\pL)`)
 )
 
 // cleanSubjects turns raw model output into commit subjects that satisfy the
@@ -28,6 +30,9 @@ func cleanSubjects(raw string) []string {
 	seen := make(map[string]struct{})
 	var subjects []string
 	for _, line := range strings.Split(raw, "\n") {
+		if fenceRe.MatchString(line) {
+			continue
+		}
 		subject, ok := cleanLine(line)
 		if !ok {
 			continue
@@ -93,11 +98,41 @@ func stripDecorations(line string) string {
 		line = bulletRe.ReplaceAllString(line, "")
 		line = numberingRe.ReplaceAllString(line, "")
 		line = headingRe.ReplaceAllString(line, "")
-		line = strings.Trim(line, "\"'`*")
+		line = stripWrapper(line)
 		if line == previous {
 			return line
 		}
 	}
+}
+
+// stripWrapper removes one pair of quotes, backticks or asterisks around the
+// whole line. Marks that only touch an end, as in "`foo` calls `bar`" or
+// "dist/*", belong to the subject and stay.
+func stripWrapper(line string) string {
+	if strings.Trim(line, "\"'`*") == "" {
+		return ""
+	}
+	mark := line[:1]
+	if !strings.Contains("\"'`*", mark) {
+		return line
+	}
+	if strings.HasPrefix(line, "**") {
+		mark = "**"
+	}
+	if len(line) < 2*len(mark) || !strings.HasSuffix(line, mark) {
+		return line
+	}
+	inner := line[len(mark) : len(line)-len(mark)]
+	// A mark right after text closes the opening one before the line ends;
+	// after a space it opens a nested pair. Apostrophes do neither.
+	probe := inner
+	if mark == "'" {
+		probe = apostropheRe.ReplaceAllString(inner, "$1$2")
+	}
+	if i := strings.Index(probe, mark); i > 0 && probe[i-1] != ' ' {
+		return line
+	}
+	return inner
 }
 
 func capitalize(s string) string {

@@ -114,24 +114,27 @@ func TestChatCompletionDropsRejectedParams(t *testing.T) {
 		case body["temperature"] != nil:
 			w.WriteHeader(http.StatusBadRequest)
 			_, _ = w.Write([]byte(`{"error":{"message":"Unsupported value: 'temperature' does not support 0 with this model."}}`))
+		case body["reasoning_effort"] != nil:
+			w.WriteHeader(http.StatusBadRequest)
+			_, _ = w.Write([]byte(`{"error":{"message":"Unsupported value: 'reasoning_effort' does not support 'none' with this model."}}`))
 		default:
 			_, _ = w.Write([]byte(`{"choices":[{"message":{"role":"assistant","content":"Add parser"},"finish_reason":"stop"}]}`))
 		}
 	}))
 	defer srv.Close()
 
-	subjects, err := suggestSubjects(config{BaseURL: srv.URL, Model: "m"}, "diff", 1, nil, "")
+	subjects, err := suggestSubjects(config{BaseURL: srv.URL, Model: "m", ReasoningEffort: "none"}, "diff", 1, nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(subjects) != 1 || subjects[0] != "Add parser" {
 		t.Fatalf("subjects = %q", subjects)
 	}
-	if len(bodies) != 3 {
-		t.Fatalf("requests = %d, want 3", len(bodies))
+	if len(bodies) != 4 {
+		t.Fatalf("requests = %d, want 4", len(bodies))
 	}
-	if bodies[2]["max_completion_tokens"] != float64(maxResponseTokens) {
-		t.Errorf("max_completion_tokens = %v, want %d", bodies[2]["max_completion_tokens"], maxResponseTokens)
+	if bodies[3]["max_completion_tokens"] != float64(maxResponseTokens) {
+		t.Errorf("max_completion_tokens = %v, want %d", bodies[3]["max_completion_tokens"], maxResponseTokens)
 	}
 }
 

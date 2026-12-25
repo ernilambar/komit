@@ -106,7 +106,7 @@ func Run(version string) int {
 		return 1
 	}
 	if !opts.dryRun && pushAfter {
-		if _, err := currentBranch(); err != nil {
+		if err := checkPush(); err != nil {
 			fmt.Fprintln(os.Stderr, "komit:", err)
 			return 1
 		}

@@ -28,6 +28,30 @@ func TestCleanSubjects(t *testing.T) {
 			want: []string{"Add parser", "Fix parser", "Add tests"},
 		},
 		{
+			name: "keeps marks that do not wrap the line",
+			raw: "Rename `foo` to `bar`\n`komit status` shows count\nIgnore files in dist/*\n" +
+				"`foo` calls `bar`\n**Parser** and **lexer** cleanup for **komit**\n'foo' replaces 'bar'",
+			want: []string{
+				"Rename `foo` to `bar`", "`komit status` shows count", "Ignore files in dist/*",
+				"`foo` calls `bar`", "**Parser** and **lexer** cleanup for **komit**", "'foo' replaces 'bar'",
+			},
+		},
+		{
+			name: "strips a wrapper around inner marks",
+			raw:  "`Rename `foo` to `bar``\n'Don't drop the user's name'\n**Ignore `dist`**",
+			want: []string{"Rename `foo` to `bar`", "Don't drop the user's name", "Ignore `dist`"},
+		},
+		{
+			name: "drops lines of only marks",
+			raw:  "***\n\"\n``\nAdd parser",
+			want: []string{"Add parser"},
+		},
+		{
+			name: "drops code fences",
+			raw:  "```text\nAdd parser\n```\n  ```\n```Fix parser```",
+			want: []string{"Add parser", "Fix parser"},
+		},
+		{
 			name: "strips conventional prefixes",
 			raw:  "feat: Add parser\nfix(parser)!: Fix nil pointer\nchore!: Bump dependencies\ndocs(readme): Update usage",
 			want: []string{"Add parser", "Fix nil pointer", "Bump dependencies", "Update usage"},
@@ -112,6 +136,7 @@ func TestCleanInput(t *testing.T) {
 		wantErr bool
 	}{
 		{name: "keeps a plain subject", in: "add parser.", want: "Add parser"},
+		{name: "keeps a trailing backtick", in: "Rename `foo` to `bar`", want: "Rename `foo` to `bar`"},
 		{name: "rejects a conventional prefix", in: "Fix: crash on empty input", wantErr: true},
 		{name: "rejects a scoped prefix", in: "feat(cli): add flag", wantErr: true},
 		{name: "rejects a trailing colon", in: "Update docs:", wantErr: true},

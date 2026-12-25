@@ -109,7 +109,7 @@ model = "gemma3:4b"
 | `model` | `KOMIT_MODEL` | Yes, unless `--model` is passed | Model name |
 | `api_key` | `KOMIT_API_KEY` | No | Sent as `Authorization: Bearer` when set |
 | `api_key_env` | — | No | Name of an environment variable holding the key, e.g. `OPENAI_API_KEY`; set only one of `api_key` and `api_key_env` |
-| `reasoning_effort` | `KOMIT_REASONING_EFFORT` | No | Sent as `reasoning_effort` when set; use `none` to make reasoning models faster and cheaper |
+| `reasoning_effort` | `KOMIT_REASONING_EFFORT` | No | Sent as `reasoning_effort` when set; use the lowest value the model accepts, e.g. `none` or `minimal`, to make reasoning models faster and cheaper. If the server rejects the value, komit retries without it |
 | `count` | — | No | Number of candidates, 1 or 2 (default 1) |
 | `push` | — | No | Push after committing (default `true`) |
 
@@ -133,6 +133,8 @@ komit status
 ```
 
 Stage changes, then run `komit`. It sends the staged diff to the model, shows the candidates, commits the one you pick, and pushes the branch (`git push -u origin HEAD` if it has no upstream).
+
+Before committing, komit checks that the branch can be pushed. It stops if there is neither an upstream nor an `origin` remote, or if the branch tracks a differently named one, such as `feature` created from `origin/main`. Run `git push -u origin HEAD` to give the branch its own upstream, or pass `--no-push`. If the different name is deliberate, set `git config push.default upstream`.
 
 Before the menu, komit prints a staged-change summary: the file count and total insertions and deletions, followed by one row per file with its status (`A`, `M`, `D`, `R`). Rows are capped at 10, while the header still counts every staged file. With `-y` the summary goes to stderr and the subject to stdout, so command substitution keeps only the subject. `--dry-run` prints no summary, keeping its output parseable.
 
@@ -193,7 +195,7 @@ Server and model problems are warnings; missing required config or a failed gene
 | Code | Meaning |
 |---|---|
 | `0` | Success |
-| `1` | Error: unsupported platform, invalid flags, missing config, nothing staged, server unreachable, commit or push failed |
+| `1` | Error: unsupported platform, invalid flags, missing config, nothing staged, branch cannot be pushed, server unreachable, commit or push failed |
 | `130` | Cancelled at a prompt (Esc or Ctrl+C) or during generation (Ctrl+C) |
 
 If the push fails, the commit is kept.
@@ -201,7 +203,7 @@ If the push fails, the commit is kept.
 ## What gets sent
 
 - `git diff --cached --name-status`, capped at 50 files with a count of the rest.
-- The staged diff with one line of context, capped at 8 KB and split evenly across files, so every file keeps its header and a share of its hunks. Changes to `*.lock`, `package-lock.json`, `go.sum`, `*.min.*`, `*.map` and `*.svg` files, and to `dist/`, `vendor/` and `__snapshots__/` directories, are left out.
+- The staged diff with one line of context, capped at 8 KB and split evenly across files, so every file keeps its header and a share of its hunks. Changes to `*.lock`, `package-lock.json`, `pnpm-lock.yaml`, `bun.lockb`, `go.sum`, `*.min.*`, `*.map` and `*.svg` files, and to `dist/`, `vendor/` and `__snapshots__/` directories, are left out.
 - On regenerate, the subjects already rejected, with sampling loosened so the new list differs.
 - The text passed with `--hint`, used for intent and naming without overriding the subject rules.
 

@@ -201,8 +201,8 @@ func chatCompletion(cfg config, request chatRequest, timeout time.Duration) (str
 }
 
 // compatRequest drops a parameter the server rejected with 400, as OpenAI
-// reasoning models do with max_tokens and a non-default temperature. Each
-// rewrite removes a field, so retrying terminates.
+// reasoning models do with max_tokens, a non-default temperature and some
+// reasoning_effort values. Each rewrite removes a field, so retrying terminates.
 func compatRequest(request chatRequest, err error) (chatRequest, bool) {
 	var statusErr *httpStatusError
 	if !errors.As(err, &statusErr) || statusErr.Code != http.StatusBadRequest {
@@ -213,6 +213,8 @@ func compatRequest(request chatRequest, err error) (chatRequest, bool) {
 		request.MaxCompletionTokens, request.MaxTokens = request.MaxTokens, 0
 	case request.Temperature != nil && strings.Contains(statusErr.Body, "temperature"):
 		request.Temperature = nil
+	case request.ReasoningEffort != "" && strings.Contains(statusErr.Body, "reasoning_effort"):
+		request.ReasoningEffort = ""
 	default:
 		return request, false
 	}
@@ -223,7 +225,7 @@ var errNoSubjects = errors.New("model returned no valid subjects")
 
 // errTokenLimit is errNoSubjects caused by the reply hitting the token limit,
 // typically a reasoning model spending it on thinking.
-var errTokenLimit = fmt.Errorf("%w: reply hit the token limit; set KOMIT_REASONING_EFFORT=none or reasoning_effort in the config file", errNoSubjects)
+var errTokenLimit = fmt.Errorf("%w: reply hit the token limit; set KOMIT_REASONING_EFFORT or reasoning_effort in the config file to the lowest value the model accepts, e.g. none or minimal", errNoSubjects)
 
 // suggestSubjects generates and cleans up to n subjects, avoiding rejected
 // ones. A reply cut off by the token limit is rejected as errTokenLimit even

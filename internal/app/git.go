@@ -26,8 +26,10 @@ const (
 var diffPathspecs = []string{
 	":/",
 	":(top,exclude)*.lock",
-	":(top,exclude)package-lock.json",
-	":(top,exclude)go.sum",
+	":(top,exclude,glob)**/package-lock.json",
+	":(top,exclude,glob)**/pnpm-lock.yaml",
+	":(top,exclude,glob)**/bun.lockb",
+	":(top,exclude,glob)**/go.sum",
 	":(top,exclude)*.min.*",
 	":(top,exclude)*.map",
 	":(top,exclude)*.svg",
@@ -40,6 +42,7 @@ var (
 	errNotRepo       = errors.New("not a git repository")
 	errNothingStaged = errors.New("nothing staged — stage changes or pass -a")
 	errDetached      = errors.New("detached HEAD — check out a branch or pass --no-push")
+	errNoOrigin      = errors.New("no upstream branch and no origin remote — add one or pass --no-push")
 )
 
 // gitOutput runs a git command and returns its stdout. stderr is included in
@@ -484,18 +487,41 @@ func currentBranch() (string, error) {
 	return strings.TrimSpace(out), nil
 }
 
-// push pushes the current branch, setting origin as upstream when none exists.
-func push() error {
+// upstream returns the current branch's upstream, e.g. "origin/main", and
+// whether one exists.
+func upstream() (string, bool) {
+	out, err := gitOutput("rev-parse", "--abbrev-ref", "@{u}")
+	return strings.TrimSpace(out), err == nil
+}
+
+// checkPush reports problems that would make push fail, so they surface before
+// the commit is made.
+func checkPush() error {
 	branch, err := currentBranch()
 	if err != nil {
+		return err
+	}
+	up, ok := upstream()
+	if !ok {
+		if _, err := gitOutput("remote", "get-url", "origin"); err != nil {
+			return errNoOrigin
+		}
+		return nil
+	}
+	if upstreamRenamed(branch) {
+		return fmt.Errorf("branch %s tracks %s, which has a different name — run git push -u origin HEAD or pass --no-push", branch, up)
+	}
+	return nil
+}
+
+// push pushes the current branch, setting origin as upstream when none exists.
+func push() error {
+	if _, err := currentBranch(); err != nil {
 		return fmt.Errorf("%w (commit kept)", err)
 	}
 	args := []string{"push"}
-	if _, err := gitOutput("rev-parse", "--abbrev-ref", "@{u}"); err != nil {
+	if _, ok := upstream(); !ok {
 		args = []string{"push", "-u", "origin", "HEAD"}
-	} else if upstreamRenamed(branch) {
-		// push.default=simple refuses an upstream with another name.
-		args = []string{"-c", "push.default=upstream", "push"}
 	}
 	if err := gitStream(args...); err != nil {
 		return fmt.Errorf("git %s failed (commit kept): %w", strings.Join(args, " "), err)
@@ -504,15 +530,25 @@ func push() error {
 }
 
 // upstreamRenamed reports whether branch tracks a differently named branch
-// while push.default is unset or simple, which makes a plain push fail.
+// while push.default is unset or simple, which makes a plain push fail. With a
+// separate push remote, simple pushes to the same name instead, so that is fine.
 func upstreamRenamed(branch string) bool {
-	merge, err := gitOutput("config", "--get", "branch."+branch+".merge")
-	if err != nil || strings.TrimSpace(merge) == "refs/heads/"+branch {
+	get := func(key string) string {
+		out, _ := gitOutput("config", "--get", key)
+		return strings.TrimSpace(out)
+	}
+	merge := get("branch." + branch + ".merge")
+	if merge == "" || merge == "refs/heads/"+branch {
 		return false
 	}
-	mode, _ := gitOutput("config", "--get", "push.default")
-	mode = strings.TrimSpace(mode)
-	return mode == "" || mode == "simple"
+	if mode := get("push.default"); mode != "" && mode != "simple" {
+		return false
+	}
+	pushRemote := get("branch." + branch + ".pushRemote")
+	if pushRemote == "" {
+		pushRemote = get("remote.pushDefault")
+	}
+	return pushRemote == "" || pushRemote == get("branch."+branch+".remote")
 }
 
 // truncateUTF8 cuts s to at most max bytes without splitting a rune.

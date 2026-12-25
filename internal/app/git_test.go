@@ -193,7 +193,13 @@ func TestStagedDiffFromSubdirectory(t *testing.T) {
 	run("init", "-q")
 	write("root.txt", "root\n")
 	write("sub/s.txt", "sub\n")
-	write("sub/deps.lock", "lock\n")
+	excluded := []string{
+		"sub/deps.lock", "package-lock.json", "go.sum",
+		"web/package-lock.json", "web/go.sum", "web/pnpm-lock.yaml", "web/bun.lockb",
+	}
+	for _, name := range excluded {
+		write(name, "lock\n")
+	}
 	run("add", ".")
 	t.Chdir(filepath.Join(dir, "sub"))
 
@@ -206,8 +212,10 @@ func TestStagedDiffFromSubdirectory(t *testing.T) {
 			t.Errorf("diff is missing %s", want)
 		}
 	}
-	if strings.Contains(diff, "deps.lock") {
-		t.Error("diff includes excluded deps.lock")
+	for _, name := range excluded {
+		if strings.Contains(diff, name) {
+			t.Errorf("diff includes excluded %s", name)
+		}
 	}
 }
 
@@ -404,6 +412,21 @@ func TestPush(t *testing.T) {
 		run("push", "-q", "-u", "origin", "main")
 		run("checkout", "-q", "-b", "trunk", "--track", "origin/main")
 		run("commit", "-q", "--allow-empty", "-m", "Next")
+		before := run("ls-remote", "origin")
+		if err := checkPush(); err == nil || !strings.Contains(err.Error(), "trunk tracks origin/main") {
+			t.Errorf("checkPush() = %v, want a renamed upstream error", err)
+		}
+		if err := push(); err == nil {
+			t.Error("push() succeeded, want git to refuse")
+		}
+		if after := run("ls-remote", "origin"); after != before {
+			t.Errorf("remote changed from %q to %q", before, after)
+		}
+
+		run("config", "push.default", "upstream")
+		if err := checkPush(); err != nil {
+			t.Fatalf("checkPush() with push.default=upstream: %v", err)
+		}
 		if err := push(); err != nil {
 			t.Fatal(err)
 		}
@@ -412,9 +435,44 @@ func TestPush(t *testing.T) {
 		}
 	})
 
+	t.Run("renamed upstream with separate push remote", func(t *testing.T) {
+		run := setup(t)
+		run("push", "-q", "-u", "origin", "main")
+		run("remote", "add", "fork", run("remote", "get-url", "origin"))
+		run("config", "remote.pushDefault", "fork")
+		run("checkout", "-q", "-b", "feature", "--track", "origin/main")
+		if err := checkPush(); err != nil {
+			t.Fatal(err)
+		}
+		if err := push(); err != nil {
+			t.Fatal(err)
+		}
+		if run("ls-remote", "origin", "refs/heads/feature") == "" {
+			t.Error("feature was not pushed")
+		}
+	})
+
+	t.Run("no origin", func(t *testing.T) {
+		run := setup(t)
+		if err := checkPush(); err != nil {
+			t.Fatalf("checkPush() with origin: %v", err)
+		}
+		run("remote", "rename", "origin", "other")
+		if err := checkPush(); !errors.Is(err, errNoOrigin) {
+			t.Fatalf("checkPush() = %v, want errNoOrigin", err)
+		}
+		run("push", "-q", "-u", "other", "main")
+		if err := checkPush(); err != nil {
+			t.Fatalf("checkPush() tracking another remote: %v", err)
+		}
+	})
+
 	t.Run("detached", func(t *testing.T) {
 		run := setup(t)
 		run("checkout", "-q", "--detach")
+		if err := checkPush(); !errors.Is(err, errDetached) {
+			t.Errorf("checkPush() = %v, want errDetached", err)
+		}
 		if err := push(); !errors.Is(err, errDetached) {
 			t.Fatalf("err = %v, want errDetached", err)
 		}
