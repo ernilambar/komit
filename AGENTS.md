@@ -6,8 +6,9 @@ Guidance for AI coding agents working in this repository.
 
 komit is a macOS CLI that sends the staged git diff to an OpenAI-compatible model, lets the
 user pick a generated commit subject, then commits and pushes. Supported platform: macOS 15
-(Sequoia) or later on Apple Silicon (`arm64`). Single `package main`; UI uses
-`charm.land/huh` and `bubbles`, flags use `github.com/spf13/pflag`.
+(Sequoia) or later on Apple Silicon (`arm64`). `main.go` is a thin entry point; all
+other code lives in `internal/app`. UI uses `charm.land/huh` and `bubbles`, flags use
+`github.com/spf13/pflag`.
 
 ## Setup
 
@@ -46,9 +47,10 @@ static analysis.
 
 ## Conventions
 
-- **One file per concern, single `package main`.** Keep the existing split: `main.go`
-  (flags, flow, exit codes), `config.go` (env and config file), `git.go` (git operations), `ai.go`
-  (chat-completions client), `clean.go` (subject cleanup), `prompt.go` (interactive
+- **One file per concern, single `internal/app` package.** Root `main.go` only holds
+  `version` and calls `app.Run`. Keep the existing split in `internal/app`: `app.go`
+  (flags, flow, exit codes), `config.go` (env and config file), `git.go` (git operations),
+  `ai.go` (chat-completions client), `clean.go` (subject cleanup), `prompt.go` (interactive
   selection), `status.go` (`komit status`). Add new behavior to the matching file rather
   than creating a new package.
 - **Standard library first.** Do not add a dependency unless it clearly earns its place
@@ -59,9 +61,9 @@ static analysis.
   trailing period, no Conventional Commit prefix, no body. When changing these rules, add
   or update table cases in `clean_test.go`. Repo commit messages use the same style, e.g.
   `Add scripts`.
-- **Target macOS 15+ on Apple Silicon.** Keep the guard at the top of `run()`, and keep
+- **Target macOS 15+ on Apple Silicon.** Keep the guard at the top of `Run()`, and keep
   `GOARCH=arm64` with `-macos 15.0` in release builds.
-- **Exit codes are a contract.** Return `int` from `run()` and use exit codes `0` success,
+- **Exit codes are a contract.** Return `int` from `Run()` and use exit codes `0` success,
   `1` error, `130` cancelled (see `README.md`). Never call `os.Exit` outside `main`. A failed
   push must keep the commit.
 - **Changelog.** `CHANGELOG.md` is maintained with

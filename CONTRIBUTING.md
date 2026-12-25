@@ -32,11 +32,12 @@ scripts/dev.sh check   # gofmt, go vet, go test -race (same as CI)
 
 ## Project layout
 
-Single `package main`, one file per concern:
+Root `main.go` is a thin entry point. All other code is a single package in
+`internal/app`, one file per concern:
 
 | File | Responsibility |
 |---|---|
-| `main.go` | Flag parsing, validation, top-level flow, exit codes |
+| `app.go` | Flag parsing, validation, top-level flow, exit codes |
 | `config.go` | `KOMIT_*` environment variables, `config.toml` file, and validation |
 | `git.go` | Staging, staged diff, commit, push |
 | `ai.go` | Chat-completions client and system prompt |
