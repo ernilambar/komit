@@ -1,6 +1,6 @@
 # Changelog
 
-## X.X.X - YYYY-MM-DD
+## 0.1.15 - 2026-12-25
 - Changed: Retry without `reasoning_effort` when the server rejects its value
 - Fixed: Refuse to push to a differently named upstream, such as `feature` tracking `origin/main`
 - Fixed: Keep backticks, quotes and asterisks that do not wrap the whole subject
