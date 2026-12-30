@@ -1,7 +1,7 @@
 # Changelog
 
-## X.X.X - YYYY-MM-DD
-- Changed: Bracket the commit hash and color it cyan in the result line
+## 0.1.18 - 2026-12-30
+- Changed: Show the commit hash in brackets in the commit result line
 
 ## 0.1.17 - 2026-12-30
 - Changed: Commit and push print one result line each instead of raw git output
