@@ -82,7 +82,6 @@ static analysis.
 2. Validate the changelog: `npx @nilambar/flatlog validate <version>`. This also requires
    the topmost version to match `<version>` and no unreleased block, so run it only after
    promoting the release.
-3. After tagging and publishing, start the next block: `npx @nilambar/flatlog next`.
 
 ## Quality gate
 
