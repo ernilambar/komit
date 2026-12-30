@@ -29,13 +29,6 @@ Upgrade:
 brew upgrade komit
 ```
 
-Uninstall:
-
-```sh
-brew uninstall komit
-brew untap ernilambar/tap   # optional
-```
-
 ### Prebuilt binary
 
 Each release on the [releases page](https://github.com/ernilambar/komit/releases) ships a `komit-darwin-arm64.tar.gz` archive. Download the latest, extract, and move `komit` onto your `PATH`:
@@ -57,12 +50,6 @@ go install github.com/ernilambar/komit@latest
 ```
 
 `go install` drops the binary in `$(go env GOPATH)/bin`, which must be on your `PATH`.
-
-### Verify
-
-```sh
-komit --version
-```
 
 ## Configuration
 
@@ -93,8 +80,6 @@ api_key = "sk-..."
 ```sh
 chmod 600 ~/.config/komit/config.toml
 ```
-
-komit warns when the file contains `api_key` and is readable by other users.
 
 A local server such as Ollama needs no key:
 
