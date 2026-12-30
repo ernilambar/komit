@@ -1,6 +1,6 @@
 # Changelog
 
-## X.X.X - YYYY-MM-DD
+## 0.1.16 - 2026-12-30
 - Fixed: Strip control and invisible characters from commit subjects and reject them in custom input
 
 ## 0.1.15 - 2026-12-25
