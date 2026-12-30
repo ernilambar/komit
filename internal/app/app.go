@@ -183,6 +183,7 @@ func Run(version string) int {
 		fmt.Fprintln(os.Stderr, "komit:", err)
 		return 1
 	}
+	printCommitted(subject)
 	if !pushAfter {
 		return 0
 	}
@@ -190,7 +191,49 @@ func Run(version string) int {
 		fmt.Fprintln(os.Stderr, "komit:", err)
 		return 1
 	}
+	printPushed()
 	return 0
+}
+
+// printCommitted prints one result line on stderr, with the short hash when it
+// can be read. A missing hash never changes the exit code.
+func printCommitted(subject string) {
+	hash, _ := shortHash()
+	color := colorOutput(os.Stderr)
+	fmt.Fprintln(os.Stderr, commitResult(hash, subject, color))
+}
+
+// printPushed prints one result line on stderr from the branch and its push
+// target, read after the push so a newly set upstream is already visible.
+func printPushed() {
+	branch, _ := currentBranch()
+	target, _ := pushTarget()
+	color := colorOutput(os.Stderr)
+	fmt.Fprintln(os.Stderr, pushResult(branch, target, color))
+}
+
+func commitResult(hash, subject string, color bool) string {
+	text := "Committed " + subject
+	if hash != "" {
+		text = "Committed " + hash + "  " + subject
+	}
+	return resultLine(text, color)
+}
+
+func pushResult(branch, target string, color bool) string {
+	text := "Pushed"
+	switch {
+	case branch == "":
+	case target == "":
+		text += " " + branch
+	default:
+		text += " " + branch + " → " + target
+	}
+	return resultLine(text, color)
+}
+
+func resultLine(text string, color bool) string {
+	return paint("✓", ansiGreen, color) + " " + text
 }
 
 func validateFlags(opts options, countSet, pushSet, noPushSet bool) error {

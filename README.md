@@ -123,6 +123,15 @@ Before committing, komit checks that the branch can be pushed. It stops if there
 
 Before the menu, komit prints a staged-change summary: the file count and total insertions and deletions, followed by one row per file with its status (`A`, `M`, `D`, `R`). Rows are capped at 10, while the header still counts every staged file. With `-y` the summary goes to stderr and the subject to stdout, so command substitution keeps only the subject. `--dry-run` prints no summary, keeping its output parseable.
 
+After committing and pushing, komit prints one result line each on stderr:
+
+```
+✓ Committed abc1234  Fix login validation
+✓ Pushed main → origin/main
+```
+
+Git's own output, including hook output, is streamed live to stderr, so stdout holds only the subject with `-y`.
+
 The menu offers the generated subjects, `↻ Regenerate`, and `✎ Write my own` (submit empty to go back). Press `e` to edit the highlighted subject, or `r` to regenerate. `Esc` or `Ctrl+C` cancels without committing.
 
 ### Flags

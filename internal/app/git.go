@@ -462,20 +462,30 @@ func buildModelInput() (string, []stagedChange, error) {
 	return b.String(), changes, nil
 }
 
-// gitStream runs a git command with its output streamed to the terminal.
+// gitStream runs a git command with its output streamed live to stderr, so
+// stdout carries only the subject.
 func gitStream(args ...string) error {
 	cmd := exec.Command("git", args...)
 	cmd.Stdin = os.Stdin
-	cmd.Stdout = os.Stdout
+	cmd.Stdout = os.Stderr
 	cmd.Stderr = os.Stderr
 	return cmd.Run()
 }
 
 func commit(subject string) error {
-	if err := gitStream("commit", "-m", subject); err != nil {
+	if err := gitStream("commit", "-q", "-m", subject); err != nil {
 		return fmt.Errorf("git commit failed: %w", err)
 	}
 	return nil
+}
+
+// shortHash returns the abbreviated hash of HEAD.
+func shortHash() (string, error) {
+	out, err := gitOutput("rev-parse", "--short", "HEAD")
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(out), nil
 }
 
 // currentBranch returns the checked-out branch, or errDetached.
@@ -491,6 +501,14 @@ func currentBranch() (string, error) {
 // whether one exists.
 func upstream() (string, bool) {
 	out, err := gitOutput("rev-parse", "--abbrev-ref", "@{u}")
+	return strings.TrimSpace(out), err == nil
+}
+
+// pushTarget returns where a plain push of the current branch goes, e.g.
+// "origin/main", and whether git can name one. It differs from upstream when a
+// separate push remote is set.
+func pushTarget() (string, bool) {
+	out, err := gitOutput("rev-parse", "--abbrev-ref", "@{push}")
 	return strings.TrimSpace(out), err == nil
 }
 
@@ -523,7 +541,9 @@ func push() error {
 	if _, ok := upstream(); !ok {
 		args = []string{"push", "-u", "origin", "HEAD"}
 	}
-	if err := gitStream(args...); err != nil {
+	// -q stays out of args so the error names the command the user would run.
+	quiet := append([]string{"push", "-q"}, args[1:]...)
+	if err := gitStream(quiet...); err != nil {
 		return fmt.Errorf("git %s failed (commit kept): %w", strings.Join(args, " "), err)
 	}
 	return nil

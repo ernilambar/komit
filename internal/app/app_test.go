@@ -88,3 +88,25 @@ func TestUsageText(t *testing.T) {
 		t.Errorf("usageText mismatch:\ngot:\n%s\nwant:\n%s", got, want)
 	}
 }
+
+func TestResultLines(t *testing.T) {
+	tests := []struct {
+		name string
+		got  string
+		want string
+	}{
+		{"commit with hash", commitResult("abc1234", "Fix login validation", false), "✓ Committed abc1234  Fix login validation"},
+		{"commit without hash", commitResult("", "Fix login validation", false), "✓ Committed Fix login validation"},
+		{"push with target", pushResult("main", "origin/main", false), "✓ Pushed main → origin/main"},
+		{"push without target", pushResult("main", "", false), "✓ Pushed main"},
+		{"push without branch", pushResult("", "", false), "✓ Pushed"},
+		{"colored", pushResult("main", "origin/main", true), ansiGreen + "✓" + ansiReset + " Pushed main → origin/main"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if tt.got != tt.want {
+				t.Errorf("got %q, want %q", tt.got, tt.want)
+			}
+		})
+	}
+}

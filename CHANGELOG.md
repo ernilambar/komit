@@ -1,5 +1,9 @@
 # Changelog
 
+## X.X.X - YYYY-MM-DD
+- Changed: Commit and push print one result line each instead of raw git output
+- Fixed: `-y` no longer writes git output to stdout
+
 ## 0.1.16 - 2026-12-30
 - Fixed: Strip control and invisible characters from commit subjects and reject them in custom input
 

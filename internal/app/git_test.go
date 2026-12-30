@@ -369,6 +369,59 @@ func TestStagedChanges(t *testing.T) {
 	}
 }
 
+func TestShortHash(t *testing.T) {
+	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
+	dir := t.TempDir()
+	run := func(args ...string) string {
+		t.Helper()
+		cmd := exec.Command("git", args...)
+		cmd.Dir = dir
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+		return strings.TrimSpace(string(out))
+	}
+	run("init", "-q")
+	run("config", "user.name", "t")
+	run("config", "user.email", "t@example.com")
+	run("commit", "-q", "--allow-empty", "-m", "Init")
+	t.Chdir(dir)
+
+	got, err := shortHash()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := run("rev-parse", "--short", "HEAD"); got != want {
+		t.Errorf("shortHash() = %q, want %q", got, want)
+	}
+}
+
+func TestGitStreamKeepsStdoutClean(t *testing.T) {
+	stdout, err := os.CreateTemp(t.TempDir(), "stdout")
+	if err != nil {
+		t.Fatal(err)
+	}
+	stderr, err := os.CreateTemp(t.TempDir(), "stderr")
+	if err != nil {
+		t.Fatal(err)
+	}
+	origOut, origErr := os.Stdout, os.Stderr
+	os.Stdout, os.Stderr = stdout, stderr
+	err = gitStream("--version")
+	os.Stdout, os.Stderr = origOut, origErr
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if out, _ := os.ReadFile(stdout.Name()); len(out) != 0 {
+		t.Errorf("stdout = %q, want empty", out)
+	}
+	if out, _ := os.ReadFile(stderr.Name()); !bytes.HasPrefix(out, []byte("git version")) {
+		t.Errorf("stderr = %q, want git's output", out)
+	}
+}
+
 func TestPush(t *testing.T) {
 	setup := func(t *testing.T) (run func(args ...string) string) {
 		// A global push.default or signing setting would change what push does.
@@ -405,6 +458,9 @@ func TestPush(t *testing.T) {
 		if got := run("rev-parse", "--abbrev-ref", "@{u}"); got != "origin/main" {
 			t.Errorf("upstream = %q", got)
 		}
+		if got, _ := pushTarget(); got != "origin/main" {
+			t.Errorf("pushTarget() = %q", got)
+		}
 	})
 
 	t.Run("renamed upstream", func(t *testing.T) {
@@ -416,8 +472,12 @@ func TestPush(t *testing.T) {
 		if err := checkPush(); err == nil || !strings.Contains(err.Error(), "trunk tracks origin/main") {
 			t.Errorf("checkPush() = %v, want a renamed upstream error", err)
 		}
-		if err := push(); err == nil {
-			t.Error("push() succeeded, want git to refuse")
+		err := push()
+		if err == nil {
+			t.Fatal("push() succeeded, want git to refuse")
+		}
+		if !strings.HasPrefix(err.Error(), "git push failed (commit kept)") {
+			t.Errorf("push() error = %q", err)
 		}
 		if after := run("ls-remote", "origin"); after != before {
 			t.Errorf("remote changed from %q to %q", before, after)
@@ -449,6 +509,14 @@ func TestPush(t *testing.T) {
 		}
 		if run("ls-remote", "origin", "refs/heads/feature") == "" {
 			t.Error("feature was not pushed")
+		}
+		// Git cannot name a single destination here under push.default=simple.
+		if got, ok := pushTarget(); ok {
+			t.Errorf("pushTarget() = %q, want none", got)
+		}
+		run("config", "push.default", "current")
+		if got, _ := pushTarget(); got != "fork/feature" {
+			t.Errorf("pushTarget() = %q, want fork/feature", got)
 		}
 	})
 
