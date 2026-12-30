@@ -95,12 +95,13 @@ func TestResultLines(t *testing.T) {
 		got  string
 		want string
 	}{
-		{"commit with hash", commitResult("abc1234", "Fix login validation", false), "✓ Committed abc1234  Fix login validation"},
+		{"commit with hash", commitResult("abc1234", "Fix login validation", false), "✓ Committed [abc1234] Fix login validation"},
 		{"commit without hash", commitResult("", "Fix login validation", false), "✓ Committed Fix login validation"},
 		{"push with target", pushResult("main", "origin/main", false), "✓ Pushed main → origin/main"},
 		{"push without target", pushResult("main", "", false), "✓ Pushed main"},
 		{"push without branch", pushResult("", "", false), "✓ Pushed"},
-		{"colored", pushResult("main", "origin/main", true), ansiGreen + "✓" + ansiReset + " Pushed main → origin/main"},
+		{"colored push", pushResult("main", "origin/main", true), ansiGreen + "✓" + ansiReset + " Pushed main → origin/main"},
+		{"colored commit", commitResult("abc1234", "Fix login validation", true), ansiGreen + "✓" + ansiReset + " Committed [" + ansiCyan + "abc1234" + ansiReset + "] Fix login validation"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

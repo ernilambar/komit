@@ -120,7 +120,7 @@ The interactive menu needs a terminal. In scripts or with piped stdin, use `-y` 
 After committing and pushing, komit prints one result line each on stderr:
 
 ```
-✓ Committed abc1234  Fix login validation
+✓ Committed [abc1234] Fix login validation
 ✓ Pushed main → origin/main
 ```
 

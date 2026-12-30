@@ -215,7 +215,7 @@ func printPushed() {
 func commitResult(hash, subject string, color bool) string {
 	text := "Committed " + subject
 	if hash != "" {
-		text = "Committed " + hash + "  " + subject
+		text = "Committed [" + paint(hash, ansiCyan, color) + "] " + subject
 	}
 	return resultLine(text, color)
 }
