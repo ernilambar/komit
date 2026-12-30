@@ -1,6 +1,6 @@
 # Changelog
 
-## X.X.X - YYYY-MM-DD
+## 0.1.17 - 2026-12-30
 - Changed: Commit and push print one result line each instead of raw git output
 - Fixed: `-y` no longer writes git output to stdout
 
