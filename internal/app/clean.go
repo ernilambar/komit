@@ -63,10 +63,12 @@ func stripThinking(raw string) string {
 // cleanLine cleans one line of model output and reports whether it is a valid
 // subject. Lines ending in a colon are preamble, not subjects.
 func cleanLine(line string) (string, bool) {
+	line = trimEdges(scrubChars(line))
 	line = stripDecorations(line)
 	line = conventionalRe.ReplaceAllString(line, "")
-	line = strings.TrimSpace(line)
-	line = strings.TrimSpace(strings.TrimRight(line, "."))
+	line = strings.TrimRightFunc(trimEdges(line), func(r rune) bool {
+		return r == '.' || edgeRune(r)
+	})
 	if line == "" || strings.HasSuffix(line, ":") || utf8.RuneCountInString(line) > maxSubjectLen {
 		return "", false
 	}
@@ -78,10 +80,16 @@ var errSubjectLength = fmt.Errorf("subject must be 1-%d characters", maxSubjectL
 // cleanInput validates a user-typed subject. Unlike model output, a
 // Conventional Commit prefix is rejected rather than silently stripped.
 func cleanInput(line string) (string, error) {
-	if m := conventionalRe.FindString(strings.TrimSpace(line)); m != "" {
+	if !utf8.ValidString(line) {
+		return "", errors.New("subject must be valid UTF-8")
+	}
+	if hasUnsafeRune(line) {
+		return "", errors.New("subject must not contain control or invisible characters")
+	}
+	if m := conventionalRe.FindString(trimEdges(line)); m != "" {
 		return "", fmt.Errorf("remove the %q prefix", strings.TrimSpace(m))
 	}
-	if strings.HasSuffix(strings.TrimSpace(line), ":") {
+	if strings.HasSuffix(trimEdges(line), ":") {
 		return "", errors.New("subject must not end with a colon")
 	}
 	subject, ok := cleanLine(line)
@@ -89,6 +97,58 @@ func cleanInput(line string) (string, error) {
 		return "", errSubjectLength
 	}
 	return subject, nil
+}
+
+// edgeRune reports whether r is whitespace or a zero-width joiner, which are
+// invisible at either end of a subject.
+func edgeRune(r rune) bool {
+	return unicode.IsSpace(r) || r == '\u200c' || r == '\u200d'
+}
+
+func trimEdges(s string) string {
+	return strings.TrimFunc(s, edgeRune)
+}
+
+// scrubChars keeps a subject on one display line: embedded breaks and tabs
+// become spaces, and control or spoofing invisible runes are dropped.
+func scrubChars(s string) string {
+	var b strings.Builder
+	b.Grow(len(s))
+	for _, r := range s {
+		switch {
+		case r == '\r' || r == '\n' || r == '\t' || r == '\u2028' || r == '\u2029':
+			b.WriteByte(' ')
+		case unsafeRune(r):
+			// drop
+		default:
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
+}
+
+// unsafeRune reports whether r is a control or line-separator rune or an
+// invisible format rune that can spoof how a subject looks. ZWNJ and ZWJ stay
+// valid because several scripts and emoji sequences need them.
+func unsafeRune(r rune) bool {
+	if unicode.IsControl(r) || r == '\u2028' || r == '\u2029' {
+		return true
+	}
+	if r == '\u200c' || r == '\u200d' {
+		return false
+	}
+	return unicode.Is(unicode.Cf, r)
+}
+
+// hasUnsafeRune reports whether s contains a control or spoofing rune,
+// including line breaks and tabs.
+func hasUnsafeRune(s string) bool {
+	for _, r := range s {
+		if unsafeRune(r) {
+			return true
+		}
+	}
+	return false
 }
 
 func stripDecorations(line string) string {

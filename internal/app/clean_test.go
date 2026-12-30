@@ -112,6 +112,26 @@ func TestCleanSubjects(t *testing.T) {
 			want: []string{"Add parser"},
 		},
 		{
+			name: "drops control and format runes",
+			raw:  "Add\u200B parser\rFix\x1b parser\tnow\u00AD\U000E0041\u2028tail",
+			want: []string{"Add parser Fix parser now tail"},
+		},
+		{
+			name: "drops a line of only unsafe runes",
+			raw:  "\x1b\x00\u202E\nAdd parser",
+			want: []string{"Add parser"},
+		},
+		{
+			name: "trims joiners at the edges",
+			raw:  "\u200d- Add parser.\u200d\n\u200c\u200d\nfeat: fix bug\u200c.",
+			want: []string{"Add parser", "Fix bug"},
+		},
+		{
+			name: "handles CRLF line endings",
+			raw:  "Add parser\r\nFix bug\r\n",
+			want: []string{"Add parser", "Fix bug"},
+		},
+		{
 			name: "drops reasoning before a stray closing think tag",
 			raw:  "I should add a parser\n</think>\nAdd parser",
 			want: []string{"Add parser"},
@@ -142,6 +162,22 @@ func TestCleanInput(t *testing.T) {
 		{name: "rejects a trailing colon", in: "Update docs:", wantErr: true},
 		{name: "rejects an overlong subject", in: strings.Repeat("a", maxSubjectLen+1), wantErr: true},
 		{name: "keeps a word that starts like a prefix", in: "Fixture cleanup", want: "Fixture cleanup"},
+		{name: "rejects an embedded newline", in: "Add parser\nFix bug", wantErr: true},
+		{name: "rejects an embedded tab", in: "Add\tparser", wantErr: true},
+		{name: "rejects an ANSI escape", in: "Add \x1b[31mparser", wantErr: true},
+		{name: "rejects a NUL byte", in: "Add\x00parser", wantErr: true},
+		{name: "rejects a bidi override", in: "Add \u202Eparser", wantErr: true},
+		{name: "rejects invalid UTF-8", in: "Add \xff parser", wantErr: true},
+		{name: "rejects only-unsafe input", in: "\x1b\x00\u202E", wantErr: true},
+		{name: "keeps a zero-width joiner emoji", in: "Add \U0001F468\u200D\U0001F469\u200D\U0001F467 support", want: "Add \U0001F468\u200D\U0001F469\u200D\U0001F467 support"},
+		{name: "keeps a zero-width non-joiner", in: "Add \u200Cparser support", want: "Add \u200Cparser support"},
+		{name: "rejects a joiner-only subject", in: "\u200d\u200c", wantErr: true},
+		{name: "trims a trailing joiner", in: "Add parser\u200d", want: "Add parser"},
+		{name: "trims a period hidden by a joiner", in: "Fix bug.\u200d", want: "Fix bug"},
+		{name: "rejects a colon hidden by a joiner", in: "Update docs:\u200d", wantErr: true},
+		{name: "rejects a prefix hidden by a joiner", in: "\u200dfeat: add parser", wantErr: true},
+		{name: "rejects a line separator", in: "Add\u2028parser", wantErr: true},
+		{name: "rejects a tag character", in: "Add\U000E0041 parser", wantErr: true},
 	}
 
 	for _, tt := range tests {
