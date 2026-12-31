@@ -2,10 +2,10 @@
 
 A CLI that writes your commit subject with an AI model, then commits and pushes.
 
-[![Latest release](https://img.shields.io/github/v/release/ernilambar/komit?style=flat&logo=github&label=release&color=007ec6)](https://github.com/ernilambar/komit/releases/latest)
-[![CI](https://img.shields.io/github/actions/workflow/status/ernilambar/komit/lint.yml?branch=main&style=flat&logo=github&label=CI)](https://github.com/ernilambar/komit/actions/workflows/lint.yml)
-[![macOS 15 or later, Apple Silicon](https://img.shields.io/badge/macOS%2015%2B-Apple%20Silicon-007ec6?style=flat&logo=apple)](#install)
-[![License](https://img.shields.io/github/license/ernilambar/komit?style=flat&label=License&color=007ec6)](LICENSE)
+[![Latest release](https://img.shields.io/github/v/release/ernilambar/komit?label=release&color=blue)](https://github.com/ernilambar/komit/releases/latest)
+[![CI status](https://img.shields.io/github/actions/workflow/status/ernilambar/komit/lint.yml?branch=main&label=CI)](https://github.com/ernilambar/komit/actions/workflows/lint.yml)
+[![Supported platforms](https://img.shields.io/badge/platform-macOS%2015%2B-blue?logo=apple)](#install)
+[![License](https://img.shields.io/github/license/ernilambar/komit?label=license&color=blue)](LICENSE)
 
 [Install](#install) · [Configuration](#configuration) · [Usage](#usage) · [Behavior](#behavior)
 
