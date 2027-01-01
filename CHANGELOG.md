@@ -3,6 +3,7 @@
 ## X.X.X - YYYY-MM-DD
 
 - Changed: Suggested subjects name a file only when it is the point of the change
+- Changed: Suggested subjects aim for 50 characters and state only what the diff shows
 
 ## 0.1.18 - 2026-12-30
 

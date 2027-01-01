@@ -17,8 +17,8 @@ func TestSystemPrompt(t *testing.T) {
 		want    []string
 		notWant []string
 	}{
-		{1, []string{"Describe the whole diff", "Name a file only when", "Author-provided context", "Return one subject, nothing else."}, []string{"shorter, broader"}},
-		{2, []string{"Describe the whole diff", "Name a file only when", "Author-provided context", "Return exactly 2 subjects", "names the component and the behavior", "shorter, broader version of the first"}, []string{"Vary wording"}},
+		{1, []string{"Describe the diff as a whole", "never more than 72", "State only what the diff shows", `marked "truncated"`, "Files listed without a diff", "Name a file only when", "Author-provided context", "Return one subject, nothing else."}, []string{"different verb"}},
+		{2, []string{"Describe the diff as a whole", "never more than 72", "State only what the diff shows", `marked "truncated"`, "Files listed without a diff", "Name a file only when", "Author-provided context", "Return exactly 2 subjects", "names the component and what the code now does", "starts with a different verb"}, []string{"Vary wording"}},
 	}
 	for _, tt := range tests {
 		prompt := systemPrompt(tt.n)
