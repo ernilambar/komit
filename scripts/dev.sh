@@ -28,9 +28,9 @@ Usage: scripts/dev.sh <command> [args]
 
 Commands:
   build          Build ./komit with version ${version}
-  run [args]     Run from source in dry-run mode (e.g. run -n 4)
+  run [args]     Run from source in dry-run mode (e.g. run -n 2)
   status         Run 'komit status' from source
-  check          gofmt, go vet, go test (same as CI)
+  check          gofmt, go vet, golangci-lint, go test
   install        Install to \$(go env GOPATH)/bin
   uninstall      Remove the go-installed binary, leaving any Homebrew copy
 EOF
@@ -58,6 +58,7 @@ check)
 		exit 1
 	fi
 	go vet ./...
+	golangci-lint run
 	go test -race -cover ./...
 	;;
 install)
