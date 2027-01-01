@@ -1,9 +1,9 @@
 # Changelog
 
-## X.X.X - YYYY-MM-DD
+## 0.1.19 - 2027-01-01
 
-- Changed: Suggested subjects name a file only when it is the point of the change
-- Changed: Suggested subjects aim for 50 characters and state only what the diff shows
+- Changed: Suggested subjects name a file only when the change is about it
+- Changed: Each suggestion aims for 50 characters and never guesses beyond the diff
 
 ## 0.1.18 - 2026-12-30
 
