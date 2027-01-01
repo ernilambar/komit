@@ -7,13 +7,37 @@ A CLI that writes your commit subject with an AI model, then commits and pushes.
 [![Supported platforms](https://img.shields.io/badge/platform-macOS%2015%2B-blue?logo=apple)](#install)
 [![License](https://img.shields.io/github/license/ernilambar/komit?label=license&color=blue)](LICENSE)
 
-[Install](#install) · [Configuration](#configuration) · [Usage](#usage) · [Behavior](#behavior)
+[Quick start](#quick-start) · [Install](#install) · [Configuration](#configuration) · [Usage](#usage) · [What gets sent](#what-gets-sent) · [Exit codes](#exit-codes)
 
 **komit pushes to the remote after every commit by default. Pass `--no-push` or set `push = false` in the config file to commit only.**
 
 Subjects follow one style: plain imperative mood, single line, at most 72 characters, no trailing period, no Conventional Commit prefix, no body.
 
 Requires macOS 15 (Sequoia) or later on Apple Silicon, [git](https://git-scm.com) on `PATH`, and an OpenAI-compatible chat-completions endpoint.
+
+## Quick start
+
+Install:
+
+```sh
+brew install ernilambar/tap/komit
+```
+
+Create `~/.config/komit/config.toml`, here pointing at a local Ollama server:
+
+```toml
+base_url = "http://127.0.0.1:11434/v1"
+model = "gemma3:4b"
+```
+
+Stage changes and run:
+
+```sh
+git add -A
+komit
+```
+
+Pick a subject from the menu; komit commits it and pushes. For a hosted provider, see [Configuration](#configuration).
 
 ## Install
 
@@ -29,7 +53,7 @@ Upgrade later with `brew upgrade komit`.
 
 ### Prebuilt binary
 
-Each release on the [releases page](https://github.com/ernilambar/komit/releases) ships `komit-darwin-arm64.tar.gz`; for an older release, download `komit-v<version>-darwin-arm64.tar.gz` from it instead.
+Each release on the [releases page](https://github.com/ernilambar/komit/releases) ships `komit-darwin-arm64.tar.gz`. To pin a version, use `komit-v<version>-darwin-arm64.tar.gz` from that release.
 
 ```sh
 curl -LO https://github.com/ernilambar/komit/releases/latest/download/komit-darwin-arm64.tar.gz
@@ -76,22 +100,22 @@ base_url = "http://127.0.0.1:11434/v1"
 model = "gemma3:4b"
 ```
 
+komit sends up to 8 KB of diff, roughly 2.3k tokens. An Ollama context window below 4096 tokens (older or customized setups) can overflow and drop the start of the prompt; set `OLLAMA_CONTEXT_LENGTH=4096` and restart the server to raise it.
+
 | File key           | Env override             | Required                        | Description                                                                                                                                                                                                   |
 | ------------------ | ------------------------ | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `base_url`         | `KOMIT_BASE_URL`         | Yes                             | OpenAI-compatible API base URL, e.g. `http://127.0.0.1:11434/v1`                                                                                                                                              |
 | `model`            | `KOMIT_MODEL`            | Yes, unless `--model` is passed | Model name                                                                                                                                                                                                    |
 | `api_key`          | `KOMIT_API_KEY`          | No                              | Sent as `Authorization: Bearer` when set                                                                                                                                                                      |
-| `api_key_env`      | —                        | No                              | Name of an environment variable holding the key, e.g. `OPENAI_API_KEY`; set only one of `api_key` and `api_key_env`                                                                                           |
+| `api_key_env`      | —                        | No                              | Name of an environment variable holding the key, e.g. `OPENAI_API_KEY`; komit warns if it is unset. Set only one of `api_key` and `api_key_env`                                                               |
 | `reasoning_effort` | `KOMIT_REASONING_EFFORT` | No                              | Sent as `reasoning_effort` when set; use the lowest value the model accepts, e.g. `none` or `minimal`, to make reasoning models faster and cheaper. If the server rejects the value, komit retries without it |
 | `count`            | —                        | No                              | Number of candidates, 1 or 2 (default 1)                                                                                                                                                                      |
 | `push`             | —                        | No                              | Push after committing (default `true`)                                                                                                                                                                        |
 
-Precedence, first non-empty value wins: `--model` flag, then environment variable, then config file, then default. For the key, `KOMIT_API_KEY` wins over the file; otherwise the file supplies `api_key` or the value of the variable named by `api_key_env`. Setting both `api_key` and `api_key_env` is an error.
+Precedence, first non-empty value wins: flag, then environment variable, then config file, then default. For the key, `KOMIT_API_KEY` wins over the file; otherwise the file supplies `api_key` or the value of the variable named by `api_key_env`.
 
-- `count` and `push` have no environment variable: flags override the file, which overrides the default (`count` 1, `push` true). Use `-n`/`--count` and `--push`/`--no-push`.
 - Unknown keys are rejected, so a typo such as `baseUrl` fails instead of being ignored.
 - Set `KOMIT_CONFIG` to use a different file path. A missing file at that path is an error.
-- Keeping the key out of the file? Set `api_key_env = "OPENAI_API_KEY"` and export `OPENAI_API_KEY`; komit warns if it is unset. Switching providers then changes only `base_url`, `model`, and `api_key_env`, with each provider's key in its own environment variable.
 - An exported `KOMIT_*` variable overrides the file. When moving to the file, remove old `export KOMIT_*` lines from your shell profile; `komit status` shows where each value came from, including `(env OPENAI_API_KEY)` for `api_key_env`.
 
 ## Usage
@@ -101,7 +125,7 @@ komit [flags]
 komit status
 ```
 
-Stage changes, then run `komit`: it sends the staged diff to the model, shows the candidates, commits the one you pick, and pushes the branch (`git push -u origin HEAD` if it has no upstream).
+Stage changes, then run `komit`: it sends the staged diff to the model, shows the candidates, commits the one you pick, and pushes the branch.
 
 ```sh
 komit                  # generate a subject, commit, push
@@ -113,9 +137,13 @@ komit --hint="pure refactor, no behavior change"
 
 The interactive menu needs a terminal. In scripts or with piped stdin, use `-y` or `--dry-run`.
 
-- **Push check.** Before committing, komit stops if the branch has neither an upstream nor an `origin` remote, or tracks a differently named one, such as `feature` created from `origin/main`. Run `git push -u origin HEAD`, pass `--no-push`, or set `git config push.default upstream` if the different name is deliberate.
-- **Staged summary.** Before the menu, komit prints the file count and total insertions and deletions, then one row per file with its status (`A`, `M`, `D`, `R`). Rows are capped at 10 while the header still counts every staged file. With `-y` the summary goes to stderr and the subject to stdout, so command substitution keeps only the subject; `--dry-run` prints no summary, keeping its output parseable.
-- **Menu.** The generated subjects, `↻ Regenerate`, and `✎ Write my own` (submit empty to go back). Press `e` to edit the highlighted subject, or `r` to regenerate. `Esc` or `Ctrl+C` cancels without committing.
+- **Staged summary.** Printed before the menu.
+  - The file count and total insertions and deletions, then one row per file with its status (`A`, `M`, `D`, `R`).
+  - Rows are capped at 10; the header still counts every staged file.
+  - With `-y` the summary goes to stderr; `--dry-run` prints no summary, keeping its output parseable.
+- **Menu.** The generated subjects, `↻ Regenerate`, and `✎ Write my own` (submit empty to go back).
+  - `e` edits the highlighted subject; `r` regenerates.
+  - `Esc` or `Ctrl+C` cancels without committing.
 
 After committing and pushing, komit prints one result line each on stderr:
 
@@ -124,7 +152,7 @@ After committing and pushing, komit prints one result line each on stderr:
 ✓ Pushed main → origin/main
 ```
 
-Git's own output, including hook output, is streamed live to stderr, so stdout holds only the subject with `-y`.
+Git's own output, including hook output, is streamed live to stderr, so with `-y` stdout holds only the subject and command substitution captures just that.
 
 ### Flags
 
@@ -142,6 +170,12 @@ Git's own output, including hook output, is streamed live to stderr, so stdout h
 | `-h`, `--help`      | Print help and exit                                                                                                                                                                                                                   |
 
 Short flags can be combined, e.g. `-ay`.
+
+### Pushing
+
+- **No upstream.** A branch without an upstream is pushed with `git push -u origin HEAD`.
+- **Push check.** Before committing, komit stops if the branch has neither an upstream nor an `origin` remote, or tracks a differently named one, such as `feature` created from `origin/main`. Run `git push -u origin HEAD`, pass `--no-push`, or set `git config push.default upstream` if the different name is deliberate.
+- **Failed push.** If the push fails, the commit is kept.
 
 ### Status
 
@@ -164,26 +198,20 @@ Push       true
 
 Server and model problems are warnings; missing required config or a failed generation check exits 1. Providers that have no `/models` endpoint, or that reject the API key for it, show a warning and fall back to the generation check.
 
-## Behavior
-
-### Exit codes
-
-| Code  | Meaning                                                                                                                                        |
-| ----- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `0`   | Success                                                                                                                                        |
-| `1`   | Error: unsupported platform, invalid flags, missing config, nothing staged, branch cannot be pushed, server unreachable, commit or push failed |
-| `130` | Cancelled at a prompt (Esc or Ctrl+C) or during generation (Ctrl+C)                                                                            |
-
-If the push fails, the commit is kept.
-
-### What gets sent
+## What gets sent
 
 - `git diff --cached --name-status`, capped at 50 files with a count of the rest.
 - The staged diff with one line of context, capped at 8 KB and split evenly across files, so every file keeps its header and a share of its hunks. Changes to `*.lock`, `package-lock.json`, `pnpm-lock.yaml`, `bun.lockb`, `go.sum`, `*.min.*`, `*.map` and `*.svg` files, and to `dist/`, `vendor/` and `__snapshots__/` directories, are left out.
 - On regenerate, the subjects already rejected, with sampling loosened so the new list differs.
 - The text passed with `--hint`, used for intent and naming without overriding the subject rules.
 
-8 KB is roughly 2.3k tokens. An Ollama context window below 4096 tokens (older or customized setups) can overflow and drop the start of the prompt; set `OLLAMA_CONTEXT_LENGTH=4096` and restart the server to raise it.
+## Exit codes
+
+| Code  | Meaning                                                                                                                                        |
+| ----- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `0`   | Success                                                                                                                                        |
+| `1`   | Error: unsupported platform, invalid flags, missing config, nothing staged, branch cannot be pushed, server unreachable, commit or push failed |
+| `130` | Cancelled at a prompt (Esc or Ctrl+C) or during generation (Ctrl+C)                                                                            |
 
 ## License
 
