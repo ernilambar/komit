@@ -76,15 +76,15 @@ base_url = "http://127.0.0.1:11434/v1"
 model = "gemma3:4b"
 ```
 
-| File key | Env override | Required | Description |
-|---|---|---|---|
-| `base_url` | `KOMIT_BASE_URL` | Yes | OpenAI-compatible API base URL, e.g. `http://127.0.0.1:11434/v1` |
-| `model` | `KOMIT_MODEL` | Yes, unless `--model` is passed | Model name |
-| `api_key` | `KOMIT_API_KEY` | No | Sent as `Authorization: Bearer` when set |
-| `api_key_env` | — | No | Name of an environment variable holding the key, e.g. `OPENAI_API_KEY`; set only one of `api_key` and `api_key_env` |
-| `reasoning_effort` | `KOMIT_REASONING_EFFORT` | No | Sent as `reasoning_effort` when set; use the lowest value the model accepts, e.g. `none` or `minimal`, to make reasoning models faster and cheaper. If the server rejects the value, komit retries without it |
-| `count` | — | No | Number of candidates, 1 or 2 (default 1) |
-| `push` | — | No | Push after committing (default `true`) |
+| File key           | Env override             | Required                        | Description                                                                                                                                                                                                   |
+| ------------------ | ------------------------ | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `base_url`         | `KOMIT_BASE_URL`         | Yes                             | OpenAI-compatible API base URL, e.g. `http://127.0.0.1:11434/v1`                                                                                                                                              |
+| `model`            | `KOMIT_MODEL`            | Yes, unless `--model` is passed | Model name                                                                                                                                                                                                    |
+| `api_key`          | `KOMIT_API_KEY`          | No                              | Sent as `Authorization: Bearer` when set                                                                                                                                                                      |
+| `api_key_env`      | —                        | No                              | Name of an environment variable holding the key, e.g. `OPENAI_API_KEY`; set only one of `api_key` and `api_key_env`                                                                                           |
+| `reasoning_effort` | `KOMIT_REASONING_EFFORT` | No                              | Sent as `reasoning_effort` when set; use the lowest value the model accepts, e.g. `none` or `minimal`, to make reasoning models faster and cheaper. If the server rejects the value, komit retries without it |
+| `count`            | —                        | No                              | Number of candidates, 1 or 2 (default 1)                                                                                                                                                                      |
+| `push`             | —                        | No                              | Push after committing (default `true`)                                                                                                                                                                        |
 
 Precedence, first non-empty value wins: `--model` flag, then environment variable, then config file, then default. For the key, `KOMIT_API_KEY` wins over the file; otherwise the file supplies `api_key` or the value of the variable named by `api_key_env`. Setting both `api_key` and `api_key_env` is an error.
 
@@ -128,18 +128,18 @@ Git's own output, including hook output, is streamed live to stderr, so stdout h
 
 ### Flags
 
-| Flag | Description |
-|---|---|
-| `-a`, `--all` | Stage all changes first, including untracked files (`git add -A`) |
-| `-y`, `--yes` | Commit the first suggestion without prompting |
+| Flag                | Description                                                                                                                                                                                                                           |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `-a`, `--all`       | Stage all changes first, including untracked files (`git add -A`)                                                                                                                                                                     |
+| `-y`, `--yes`       | Commit the first suggestion without prompting                                                                                                                                                                                         |
 | `-n`, `--count <n>` | Number of candidates, 1 or 2 (default 1, or `count`). With 2, the first is specific and the second shorter and broader. Cannot be combined with `-y` unless `-n 1` or `--dry-run`; `-y` uses 1, ignoring `count` from the config file |
-| `-d`, `--dry-run` | Print the candidates and exit without committing. With `-a`, previews all changes without staging them |
-| `--push` | Push after committing, overriding `push = false` |
-| `--no-push` | Commit without pushing, overriding `push = true` |
-| `--model <name>` | Override `KOMIT_MODEL` and `model` |
-| `--hint <text>` | Extra guidance for the model, such as the intent of the change or a naming preference. Advisory only; the subject rules still apply |
-| `-V`, `--version` | Print version and exit |
-| `-h`, `--help` | Print help and exit |
+| `-d`, `--dry-run`   | Print the candidates and exit without committing. With `-a`, previews all changes without staging them                                                                                                                                |
+| `--push`            | Push after committing, overriding `push = false`                                                                                                                                                                                      |
+| `--no-push`         | Commit without pushing, overriding `push = true`                                                                                                                                                                                      |
+| `--model <name>`    | Override `KOMIT_MODEL` and `model`                                                                                                                                                                                                    |
+| `--hint <text>`     | Extra guidance for the model, such as the intent of the change or a naming preference. Advisory only; the subject rules still apply                                                                                                   |
+| `-V`, `--version`   | Print version and exit                                                                                                                                                                                                                |
+| `-h`, `--help`      | Print help and exit                                                                                                                                                                                                                   |
 
 Short flags can be combined, e.g. `-ay`.
 
@@ -168,11 +168,11 @@ Server and model problems are warnings; missing required config or a failed gene
 
 ### Exit codes
 
-| Code | Meaning |
-|---|---|
-| `0` | Success |
-| `1` | Error: unsupported platform, invalid flags, missing config, nothing staged, branch cannot be pushed, server unreachable, commit or push failed |
-| `130` | Cancelled at a prompt (Esc or Ctrl+C) or during generation (Ctrl+C) |
+| Code  | Meaning                                                                                                                                        |
+| ----- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `0`   | Success                                                                                                                                        |
+| `1`   | Error: unsupported platform, invalid flags, missing config, nothing staged, branch cannot be pushed, server unreachable, commit or push failed |
+| `130` | Cancelled at a prompt (Esc or Ctrl+C) or during generation (Ctrl+C)                                                                            |
 
 If the push fails, the commit is kept.
 

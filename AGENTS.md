@@ -40,6 +40,7 @@ gofmt -l .
 go vet ./...
 golangci-lint run
 go mod tidy
+npx prettier@3 --write "**/*.md"
 ```
 
 There is no separate typecheck; `go vet ./...` and `go build ./...` cover compilation and
@@ -67,19 +68,19 @@ static analysis.
   `1` error, `130` cancelled (see `README.md`). Never call `os.Exit` outside `main`. A failed
   push must keep the commit.
 - **Changelog.** `CHANGELOG.md` is maintained with
-  [flatlog](https://github.com/ernilambar/flatlog) 3.3.x. Record user-facing
-  changes with `npx @nilambar/flatlog@3.3.0 bullet "Added: ..."` (allowed prefixes: `Added:`,
+  [flatlog](https://github.com/ernilambar/flatlog) 3.4.x. Record user-facing
+  changes with `npx @nilambar/flatlog@3.4.0 bullet "Added: ..."` (allowed prefixes: `Added:`,
   `Changed:`, `Fixed:`; bullets are grouped in that order, and the first word after the
   prefix must be capitalized or backticked, e.g. `` `komit status` ``). Promote the
-  unreleased block with `npx @nilambar/flatlog@3.3.0 release <version>` before tagging, then run
-  `npx @nilambar/flatlog@3.3.0 next` to start the next block. `npx @nilambar/flatlog@3.3.0 validate`
+  unreleased block with `npx @nilambar/flatlog@3.4.0 release <version>` before tagging, then run
+  `npx @nilambar/flatlog@3.4.0 next` to start the next block. `npx @nilambar/flatlog@3.4.0 validate`
   checks structure at any time; an empty unreleased block is only a warning.
 
 ## Releases
 
 1. Add pending entries under the unreleased block, then promote them:
-   `npx @nilambar/flatlog@3.3.0 release <version>`.
-2. Validate the changelog: `npx @nilambar/flatlog@3.3.0 validate <version>`. This also requires
+   `npx @nilambar/flatlog@3.4.0 release <version>`.
+2. Validate the changelog: `npx @nilambar/flatlog@3.4.0 validate <version>`. This also requires
    the topmost version to match `<version>` and no unreleased block, so run it only after
    promoting the release.
 
@@ -93,6 +94,7 @@ go vet ./...
 go test -race -cover ./...
 GOOS=darwin GOARCH=arm64 go build -trimpath -ldflags="-s -w -macos 15.0" -o /tmp/komit .
 /tmp/komit --version
+npx prettier@3 --check "**/*.md"
 ```
 
 PR CI lints, tests and cross-builds on Ubuntu. Tests and the `--version` smoke test run on

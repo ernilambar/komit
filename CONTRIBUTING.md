@@ -35,15 +35,15 @@ scripts/dev.sh check   # gofmt, go vet, go test -race (same as CI)
 Root `main.go` is a thin entry point. All other code is a single package in
 `internal/app`, one file per concern:
 
-| File | Responsibility |
-|---|---|
-| `app.go` | Flag parsing, validation, top-level flow, exit codes |
+| File        | Responsibility                                                      |
+| ----------- | ------------------------------------------------------------------- |
+| `app.go`    | Flag parsing, validation, top-level flow, exit codes                |
 | `config.go` | `KOMIT_*` environment variables, `config.toml` file, and validation |
-| `git.go` | Staging, staged diff, commit, push |
-| `ai.go` | Chat-completions client and system prompt |
-| `clean.go` | Subject cleanup rules (tested in `clean_test.go`) |
-| `prompt.go` | Interactive selection |
-| `status.go` | `komit status` checks |
+| `git.go`    | Staging, staged diff, commit, push                                  |
+| `ai.go`     | Chat-completions client and system prompt                           |
+| `clean.go`  | Subject cleanup rules (tested in `clean_test.go`)                   |
+| `prompt.go` | Interactive selection                                               |
+| `status.go` | `komit status` checks                                               |
 
 ## Guidelines
 
