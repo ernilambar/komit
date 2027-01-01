@@ -5,7 +5,13 @@ updates:
     schedule:
       interval: monthly
     groups:
-      gomod:
+      minor-and-patch:
+        patterns:
+          - "*"
+        update-types:
+          - minor
+          - patch
+      major:
         patterns:
           - "*"
   - package-ecosystem: github-actions
@@ -13,6 +19,12 @@ updates:
     schedule:
       interval: monthly
     groups:
-      github-actions:
+      minor-and-patch:
+        patterns:
+          - "*"
+        update-types:
+          - minor
+          - patch
+      major:
         patterns:
           - "*"
