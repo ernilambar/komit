@@ -30,12 +30,13 @@ base_url = "http://127.0.0.1:11434/v1"
 model = "gemma3:4b"
 ```
 
-Stage changes and run:
+Stage all changes and run:
 
 ```sh
-git add -A
-komit
+komit -a
 ```
+
+Already staged what you want? Run `komit` without `-a`.
 
 <img src=".github/screenshot.png" alt="komit listing three staged files above a menu with one generated commit subject" width="630">
 
