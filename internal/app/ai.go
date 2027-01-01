@@ -77,7 +77,9 @@ Rules:
 - No Conventional Commit prefixes (no "feat:", "fix:", etc.).
 - No trailing period, no body, no trailers.
 - Describe the intent of the main change, not a list of edits.
-- Name the specific component, file or behavior that changed.
+- Name the specific component or behavior that changed.
+- Name a file only when it is itself the point of the change, e.g. "Add .gitignore";
+  otherwise say what changed, not where.
 - Avoid vague verbs and objects such as "Update code" or "Change files".
 - Describe the whole diff, never just one part of it.
 - If the parts are one change (e.g. X replaced by Y), say so: "Replace X with Y".

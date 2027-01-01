@@ -1,5 +1,9 @@
 # Changelog
 
+## X.X.X - YYYY-MM-DD
+
+- Changed: Suggested subjects name a file only when it is the point of the change
+
 ## 0.1.18 - 2026-12-30
 
 - Changed: Show the commit hash in brackets in the commit result line
