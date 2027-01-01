@@ -37,6 +37,8 @@ git add -A
 komit
 ```
 
+<img src=".github/screenshot.png" alt="komit listing three staged files above a menu with one generated commit subject" width="630">
+
 Pick a subject from the menu; komit commits it and pushes. For a hosted provider, see [Configuration](#configuration).
 
 ## Install
